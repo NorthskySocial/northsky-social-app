@@ -1,4 +1,5 @@
 import {Platform} from 'react-native'
+import {getCalendars} from 'expo-localization'
 import {afterEach, beforeEach, describe, expect, it, jest} from '@jest/globals'
 
 import {
@@ -22,6 +23,7 @@ const blueskyFeed = `at://${BSKY_APP_ACCOUNT_DID}/app.bsky.feed.generator/whats-
 
 beforeEach(() => {
   jest.mocked(device.get).mockReset()
+  jest.mocked(getCalendars).mockClear()
   jest.replaceProperty(Platform, 'OS', 'ios')
 })
 afterEach(() => {
@@ -63,16 +65,40 @@ describe('createBskyFeedHeaders', () => {
     },
   )
 
+  // northsky: DISCOVER_FEED_URI is the brand's feed, not a Bluesky-owned one
   it.each([
     DISCOVER_FEED_URI,
     'at://did:example:feed/app.bsky.feed.generator/test',
   ])(
-    'does not send platform or read location for third-party feed %s',
+    'does not send platform, location or timezone to third-party feed %s',
     feed => {
       expect(createBskyFeedHeaders(feed)).toEqual({})
       expect(device.get).not.toHaveBeenCalled()
+      expect(getCalendars).not.toHaveBeenCalled()
     },
   )
+
+  it('sends the device timezone and reads it on each request', () => {
+    const calendars = jest.mocked(getCalendars)
+    calendars.mockReturnValueOnce([calendar('Asia/Tokyo')])
+    expect(createBskyFeedHeaders(blueskyFeed)).toEqual({
+      'x-atproto-bsky-platform': 'ios',
+      'x-atproto-bsky-timezone': 'Asia/Tokyo',
+    })
+
+    calendars.mockReturnValueOnce([calendar('America/Sao_Paulo')])
+    expect(createBskyFeedHeaders(blueskyFeed)).toEqual({
+      'x-atproto-bsky-platform': 'ios',
+      'x-atproto-bsky-timezone': 'America/Sao_Paulo',
+    })
+  })
+
+  it('omits the timezone when the device does not report one', () => {
+    jest.mocked(getCalendars).mockReturnValueOnce([calendar(null)])
+    expect(createBskyFeedHeaders(blueskyFeed)).toEqual({
+      'x-atproto-bsky-platform': 'ios',
+    })
+  })
 
   it('omits missing values and reads updated service data on each request', () => {
     const get = jest.mocked(device.get)
@@ -93,6 +119,10 @@ describe('createBskyFeedHeaders', () => {
     })
   })
 })
+
+function calendar(timeZone: string | null) {
+  return {calendar: null, uses24hourClock: null, firstWeekday: null, timeZone}
+}
 
 function preferences(
   interests: Pick<

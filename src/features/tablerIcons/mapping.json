@@ -361,11 +361,6 @@
       "tabler": "calendar-month"
     }
   },
-  "CalendarClock.tsx": {
-    "CalendarClock_Stroke2_Corner0_Rounded": {
-      "tabler": "calendar-clock"
-    }
-  },
   "CalendarDays.tsx": {
     "CalendarDays_Stroke2_Corner0_Rounded": {
       "tabler": "calendar-month"

@@ -1,3 +1,4 @@
+import {BRAND} from '#/brand/config'
 import {composerReducer, createComposerState} from './composer'
 
 jest.mock('#/state/gallery', () => ({
@@ -103,5 +104,39 @@ describe('sticker embed', () => {
     expect(again.thread.posts[0].embed.media).toMatchObject({
       item: {name: ':blobcat:'},
     })
+  })
+})
+
+describe('createComposerState', () => {
+  const quoteUri = 'at://did:plc:alice/app.bsky.feed.post/3kquote'
+
+  it('quotes the post at initQuoteUri', () => {
+    const state = createComposerState({
+      initText: undefined,
+      initMention: undefined,
+      initImageUris: undefined,
+      initQuoteUri: quoteUri,
+      initInteractionSettings: undefined,
+    })
+
+    expect(state.thread.posts[0].embed.quote).toEqual({
+      type: 'link',
+      // northsky: quote links use the brand host
+      uri: `${BRAND.baseUrl}/profile/did:plc:alice/post/3kquote`,
+    })
+  })
+
+  it('prefers initQuoteUri over a post link in initText', () => {
+    const state = createComposerState({
+      initText: 'look https://bsky.app/profile/bob.test/post/3kother',
+      initMention: undefined,
+      initImageUris: undefined,
+      initQuoteUri: quoteUri,
+      initInteractionSettings: undefined,
+    })
+
+    expect(state.thread.posts[0].embed.quote?.uri).toBe(
+      `${BRAND.baseUrl}/profile/did:plc:alice/post/3kquote`,
+    )
   })
 })

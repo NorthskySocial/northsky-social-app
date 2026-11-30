@@ -31,6 +31,7 @@
     "__tests__/.*/__mocks__",
     "__e2e__/.*",
     "bskylink/.*",
+    "bskyogcard/.*",
     "<rootDir>/.claude/.*"
   ],
   "coveragePathIgnorePatterns": [
