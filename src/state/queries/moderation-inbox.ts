@@ -16,6 +16,8 @@ import {STALE} from '#/state/queries'
 import {createQueryKey} from '#/state/queries/util'
 import {useAppviewClient, useSession} from '#/state/session'
 import * as Toast from '#/components/Toast'
+// northsky: the inbox stays off, see MODERATION_INBOX_ENABLED
+import {MODERATION_INBOX_ENABLED} from '#/brand/moderation'
 import {tools} from '#/lexicons'
 
 const QUERY_KEY_ROOT = 'moderation-inbox'
@@ -47,18 +49,16 @@ export function useModerationInboxReportsQuery(filter: ReportsFilter) {
     initialPageParam: undefined as string | undefined,
     getNextPageParam: lastPage => lastPage.cursor,
     staleTime: STALE.MINUTES.ONE,
-    enabled: hasSession && !!did,
+    enabled: MODERATION_INBOX_ENABLED && hasSession && !!did,
   })
 }
 
 export function useModerationInboxReportQuery({
   moderationService,
   id,
-  enabled = true,
 }: {
   moderationService?: DidString
   id?: number
-  enabled?: boolean
 }) {
   const client = useAppviewClient()
   const {currentAccount, hasSession} = useSession()
@@ -83,7 +83,11 @@ export function useModerationInboxReportQuery({
     },
     staleTime: STALE.MINUTES.ONE,
     enabled:
-      enabled && hasSession && !!did && !!moderationService && id !== undefined,
+      MODERATION_INBOX_ENABLED &&
+      hasSession &&
+      !!did &&
+      !!moderationService &&
+      id !== undefined,
   })
 }
 
@@ -109,7 +113,7 @@ export function useModerationInboxActionedSubjectsQuery(
     initialPageParam: undefined as string | undefined,
     getNextPageParam: lastPage => lastPage.cursor,
     staleTime: STALE.MINUTES.ONE,
-    enabled: hasSession && !!did,
+    enabled: MODERATION_INBOX_ENABLED && hasSession && !!did,
   })
 }
 
@@ -127,18 +131,16 @@ export function useModerationInboxAccountStatusQuery() {
         {service: MOD_PROXY_SERVICE},
       ),
     staleTime: STALE.MINUTES.ONE,
-    enabled: hasSession && !!did,
+    enabled: MODERATION_INBOX_ENABLED && hasSession && !!did,
   })
 }
 
 export function useModerationInboxSubjectQuery({
   moderationService,
   subject,
-  enabled = true,
 }: {
   moderationService?: DidString
   subject?: tools.ozone.inbox.getActionedSubject.$Params['subject']
-  enabled?: boolean
 }) {
   const client = useAppviewClient()
   const {currentAccount, hasSession} = useSession()
@@ -164,7 +166,12 @@ export function useModerationInboxSubjectQuery({
     initialPageParam: undefined as string | undefined,
     getNextPageParam: page => page.cursor,
     staleTime: STALE.MINUTES.ONE,
-    enabled: enabled && hasSession && !!did && !!moderationService && !!subject,
+    enabled:
+      MODERATION_INBOX_ENABLED &&
+      hasSession &&
+      !!did &&
+      !!moderationService &&
+      !!subject,
   })
 }
 
@@ -219,9 +226,9 @@ export function useModerationInboxCacheMutation() {
           subject,
         })
         await queryClient.cancelQueries({queryKey: subjectQueryKey})
-        queryClient.setQueryData<
+        queryClient.setQueriesData<
           InfiniteData<tools.ozone.inbox.getActionedSubject.$OutputBody>
-        >(subjectQueryKey, data =>
+        >({queryKey: subjectQueryKey}, data =>
           data
             ? {
                 ...data,
@@ -242,7 +249,7 @@ export function useModerationInboxCacheMutation() {
   }
 }
 
-export function useModerationInboxUnreadCountQuery(isEnabled = true) {
+export function useModerationInboxUnreadCountQuery() {
   const client = useAppviewClient()
   const {currentAccount, hasSession} = useSession()
   const did = currentAccount?.did
@@ -256,13 +263,11 @@ export function useModerationInboxUnreadCountQuery(isEnabled = true) {
         {service: MOD_PROXY_SERVICE},
       ),
     staleTime: STALE.SECONDS.THIRTY,
-    enabled: isEnabled && hasSession && !!did,
+    enabled: MODERATION_INBOX_ENABLED && hasSession && !!did,
   })
 }
 
-export function useModerationInboxNotificationPreferencesQuery(
-  isEnabled = true,
-) {
+export function useModerationInboxNotificationPreferencesQuery() {
   const client = useAppviewClient()
   const {currentAccount, hasSession} = useSession()
   const did = currentAccount?.did
@@ -279,7 +284,7 @@ export function useModerationInboxNotificationPreferencesQuery(
         {service: MOD_PROXY_SERVICE},
       ),
     staleTime: STALE.MINUTES.ONE,
-    enabled: isEnabled && hasSession && !!did,
+    enabled: MODERATION_INBOX_ENABLED && hasSession && !!did,
   })
 }
 

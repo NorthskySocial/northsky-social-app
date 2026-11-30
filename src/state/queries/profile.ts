@@ -248,12 +248,14 @@ export function useProfileUpdateMutation() {
         } else {
           next.displayName = updates.displayName || undefined
           next.description = updates.description || undefined
-          next.pronouns = updates.pronouns || undefined // northsky: pronouns
           if ('pinnedPost' in updates) {
             next.pinnedPost = updates.pinnedPost
           }
           if ('links' in updates) {
             next.links = updates.links
+          }
+          if ('pronouns' in updates) {
+            next.pronouns = updates.pronouns || undefined
           }
         }
         if (newUserAvatarPromise) {
@@ -303,6 +305,12 @@ export function useProfileUpdateMutation() {
                 (updates.links ?? []).map(ref => ref.cid).join()
             ) {
               // links come from separate records, so compare those too
+              return false
+            }
+            if (
+              'pronouns' in updates &&
+              (fresh.pronouns || undefined) !== (updates.pronouns || undefined)
+            ) {
               return false
             }
             return (

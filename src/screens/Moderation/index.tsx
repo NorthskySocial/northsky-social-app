@@ -47,7 +47,7 @@ import {GlobalLabelPreference} from '#/components/moderation/LabelPreference'
 import * as Toast from '#/components/Toast'
 import {Text} from '#/components/Typography'
 import {useAgeAssurance} from '#/ageAssurance'
-import {useAnalytics} from '#/analytics'
+import {MODERATION_INBOX_ENABLED} from '#/brand/moderation' // northsky:
 import {IS_IOS} from '#/env'
 // northsky: Bluemoji adult-only emoji
 import {AdultEmojiPreference} from '#/features/bluemoji/AdultEmojiPreference'
@@ -200,13 +200,7 @@ export function ModerationScreenInner({
   const t = useTheme()
   const {gtMobile} = useBreakpoints()
   const {mutedWordsDialogControl} = useGlobalDialogsControlContext()
-  const ax = useAnalytics()
-  const isModerationInboxEnabled = ax.features.enabled(
-    ax.features.ModerationInboxEnable,
-  )
-  const unreadCountQuery = useModerationInboxUnreadCountQuery(
-    isModerationInboxEnabled,
-  )
+  const unreadCountQuery = useModerationInboxUnreadCountQuery()
   const {
     isLoading: isLabelersLoading,
     data: labelers,
@@ -290,7 +284,8 @@ export function ModerationScreenInner({
           </Admonition.Admonition>
         </View>
       )}
-      {isModerationInboxEnabled && (
+      {/* northsky: the inbox stays off, see MODERATION_INBOX_ENABLED */}
+      {MODERATION_INBOX_ENABLED && (
         <Link
           label={l`View your moderation inbox`}
           testID="moderationInboxBtn"
