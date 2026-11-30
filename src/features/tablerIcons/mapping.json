@@ -85,6 +85,9 @@
     },
     "ArrowTriangleBottom_Stroke2_Corner1_Rounded": {
       "tabler": "caret-down"
+    },
+    "ArrowPathUp_Stroke2_Corner1_Rounded": {
+      "tabler": "arrow-big-up"
     }
   },
   "ArrowBoxLeft.tsx": {
@@ -974,6 +977,9 @@
     },
     "PencilLine_Stroke2_Corner2_Rounded": {
       "tabler": "pencil-minus"
+    },
+    "Pencil_Stroke2_Corner2_Rounded": {
+      "tabler": "pencil"
     }
   },
   "PeopleRemove2.tsx": {

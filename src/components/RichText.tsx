@@ -1,5 +1,5 @@
 import {type ReactNode, useMemo} from 'react'
-import {type StyleProp, type TextStyle, View} from 'react-native'
+import {type StyleProp, StyleSheet, type TextStyle, View} from 'react-native'
 import {RichText as RichTextAPI} from '@bsky/sdk/richtext'
 
 // northsky: Markdown-style code and emphasis in post text
@@ -249,7 +249,7 @@ export function RichText({
   let key = 0
   // northsky: inline custom emoji sit slightly taller than the surrounding text
   const bluemojiSize = Math.round(
-    (flatten(style)?.fontSize ?? a.text_sm.fontSize) * 1.3,
+    (StyleSheet.flatten(style)?.fontSize ?? a.text_sm.fontSize) * 1.3,
   )
   // northsky: with formatting active, code and emphasis are resolved over the
   // full text before facets, so a fence containing a link stays a fence.

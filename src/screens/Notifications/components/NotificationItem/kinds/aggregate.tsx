@@ -133,19 +133,19 @@ export function RepostNotification({
       glyph="repost"
       label={
         second
-          ? l`${name} and ${secondName} reposted your post`
+          ? l`${name} and ${secondName} reskeeted your post`
           : others > 0
             ? l`${name} and ${plural(others, {
                 one: '# other',
                 other: '# others',
-              })} reposted your post`
-            : l`${name} reposted your post`
+              })} reskeeted your post`
+            : l`${name} reskeeted your post`
       }>
       <Item.PrimaryText>
         {second ? (
           <Trans>
             <Item.Name profile={actor} /> and <Item.Name profile={second} />{' '}
-            reposted your post
+            reskeeted your post
           </Trans>
         ) : others > 0 ? (
           <Trans>
@@ -153,11 +153,11 @@ export function RepostNotification({
             <Item.Strong>
               <Plural value={others} one="# other" other="# others" />
             </Item.Strong>{' '}
-            reposted your post
+            reskeeted your post
           </Trans>
         ) : (
           <Trans>
-            <Item.Name profile={actor} /> reposted your post
+            <Item.Name profile={actor} /> reskeeted your post
           </Trans>
         )}
       </Item.PrimaryText>
@@ -184,19 +184,19 @@ export function LikeViaRepostNotification({
       glyph="likeViaRepost"
       label={
         second
-          ? l`${name} and ${secondName} liked your repost`
+          ? l`${name} and ${secondName} liked your reskeet`
           : others > 0
             ? l`${name} and ${plural(others, {
                 one: '# other',
                 other: '# others',
-              })} liked your repost`
-            : l`${name} liked your repost`
+              })} liked your reskeet`
+            : l`${name} liked your reskeet`
       }>
       <Item.PrimaryText>
         {second ? (
           <Trans>
             <Item.Name profile={actor} /> and <Item.Name profile={second} />{' '}
-            liked your repost
+            liked your reskeet
           </Trans>
         ) : others > 0 ? (
           <Trans>
@@ -204,11 +204,11 @@ export function LikeViaRepostNotification({
             <Item.Strong>
               <Plural value={others} one="# other" other="# others" />
             </Item.Strong>{' '}
-            liked your repost
+            liked your reskeet
           </Trans>
         ) : (
           <Trans>
-            <Item.Name profile={actor} /> liked your repost
+            <Item.Name profile={actor} /> liked your reskeet
           </Trans>
         )}
       </Item.PrimaryText>
@@ -235,19 +235,19 @@ export function RepostViaRepostNotification({
       glyph="repostViaRepost"
       label={
         second
-          ? l`${name} and ${secondName} reposted your repost`
+          ? l`${name} and ${secondName} reskeeted your reskeet`
           : others > 0
             ? l`${name} and ${plural(others, {
                 one: '# other',
                 other: '# others',
-              })} reposted your repost`
-            : l`${name} reposted your repost`
+              })} reskeeted your reskeet`
+            : l`${name} reskeeted your reskeet`
       }>
       <Item.PrimaryText>
         {second ? (
           <Trans>
             <Item.Name profile={actor} /> and <Item.Name profile={second} />{' '}
-            reposted your repost
+            reskeeted your reskeet
           </Trans>
         ) : others > 0 ? (
           <Trans>
@@ -255,11 +255,11 @@ export function RepostViaRepostNotification({
             <Item.Strong>
               <Plural value={others} one="# other" other="# others" />
             </Item.Strong>{' '}
-            reposted your repost
+            reskeeted your reskeet
           </Trans>
         ) : (
           <Trans>
-            <Item.Name profile={actor} /> reposted your repost
+            <Item.Name profile={actor} /> reskeeted your reskeet
           </Trans>
         )}
       </Item.PrimaryText>
@@ -300,9 +300,9 @@ function MultiPostRow({
    */
   children: React.ReactNode
 }) {
-  const {actor, posts} = notification
+  const {actor, posts, postUris} = notification
   const [post] = posts
-  const href = makeActivityListLink(posts.map(p => p.uri))
+  const href = makeActivityListLink(postUris)
   const hasThumbnails = Item.getPostThumbnails(post.embed).length > 0
   const mediaBlurred = Item.usePostMediaBlurred(post)
 
@@ -380,14 +380,14 @@ export function MultiPostRepostNotification({
     <MultiPostRow
       notification={notification}
       glyph="repost"
-      label={l`${name} reposted ${count} of your ${plural(count, {
+      label={l`${name} reskeeted ${count} of your ${plural(count, {
         one: 'post',
         other: 'posts',
       })}`}
-      viewAllLabel={l`View all posts ${name} reposted`}>
+      viewAllLabel={l`View all posts ${name} reskeeted`}>
       <Item.PrimaryText>
         <Trans>
-          <Item.Name profile={actor} /> reposted {count} of your{' '}
+          <Item.Name profile={actor} /> reskeeted {count} of your{' '}
           <Plural value={count} one="post" other="posts" />
         </Trans>
       </Item.PrimaryText>
@@ -413,14 +413,14 @@ export function MultiPostLikeViaRepostNotification({
       notification={notification}
       glyph="likeViaRepost"
       label={l`${name} liked ${count} of your ${plural(count, {
-        one: 'repost',
-        other: 'reposts',
+        one: 'reskeet',
+        other: 'reskeets',
       })}`}
-      viewAllLabel={l`View all reposts ${name} liked`}>
+      viewAllLabel={l`View all reskeets ${name} liked`}>
       <Item.PrimaryText>
         <Trans>
           <Item.Name profile={actor} /> liked {count} of your{' '}
-          <Plural value={count} one="repost" other="reposts" />
+          <Plural value={count} one="reskeet" other="reskeets" />
         </Trans>
       </Item.PrimaryText>
     </MultiPostRow>
@@ -444,15 +444,15 @@ export function MultiPostRepostViaRepostNotification({
     <MultiPostRow
       notification={notification}
       glyph="repostViaRepost"
-      label={l`${name} reposted ${count} of your ${plural(count, {
-        one: 'repost',
-        other: 'reposts',
+      label={l`${name} reskeeted ${count} of your ${plural(count, {
+        one: 'reskeet',
+        other: 'reskeets',
       })}`}
-      viewAllLabel={l`View all reposts ${name} reposted`}>
+      viewAllLabel={l`View all reskeets ${name} reskeeted`}>
       <Item.PrimaryText>
         <Trans>
-          <Item.Name profile={actor} /> reposted {count} of your{' '}
-          <Plural value={count} one="repost" other="reposts" />
+          <Item.Name profile={actor} /> reskeeted {count} of your{' '}
+          <Plural value={count} one="reskeet" other="reskeets" />
         </Trans>
       </Item.PrimaryText>
     </MultiPostRow>
@@ -535,18 +535,16 @@ export function SubscribedPostNotification({
   notification: NotificationOf<'subscribedPost'>
 }) {
   const {t: l} = useLingui()
-  const {items, count} = notification
+  const {items, count, postUris} = notification
   // Items are newest first, so this is the post to preview
   const [{post, parent}] = items
   // Set when the group is a lone post that replies to another
   const replyParent = count === 1 ? parent : undefined
   const {actor, name, second, secondName, others} =
     Item.useGroupNames(notification)
-  const isOnePost = items.length === 1
+  const isOnePost = postUris.length === 1
   const isOneAuthor = others === 0
-  const href = isOnePost
-    ? makePostLink(post)
-    : makeActivityListLink(items.map(item => item.post.uri))
+  const href = isOnePost ? makePostLink(post) : makeActivityListLink(postUris)
   const hasThumbnails = Item.getPostThumbnails(post.embed).length > 0
   const mediaBlurred = Item.usePostMediaBlurred(post)
 
