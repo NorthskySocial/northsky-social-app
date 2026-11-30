@@ -137,7 +137,8 @@ export function VideoEmbedInnerWeb({
               media.loaded()
               if (resumeAfterRecoveryRef.current) {
                 resumeAfterRecoveryRef.current = false
-                videoRef.current?.play().catch(() => {})
+                // Don't restart a video the viewer has since moved away from.
+                if (active) videoRef.current?.play().catch(() => {})
               }
               if (!videoRef.current?.paused) {
                 onPlaybackStateChange('playing')
