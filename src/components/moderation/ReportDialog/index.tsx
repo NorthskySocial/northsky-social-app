@@ -84,7 +84,13 @@ export function useGlobalReportDialogControl() {
 
 export function GlobalReportDialog() {
   const {value, control} = useGlobalReportDialogControl()
-  return <ReportDialog control={control} subject={value?.subject} />
+  return (
+    <ReportDialog
+      control={control}
+      subject={value?.subject}
+      onAfterSubmit={value?.onAfterSubmit}
+    />
+  )
 }
 
 export function ReportDialog(
@@ -314,7 +320,7 @@ function Inner(
       // give time for user feedback
       setTimeout(() => {
         props.control.close(() => {
-          props.onAfterSubmit?.()
+          props.onAfterSubmit?.({reason: state.selectedOption?.reason})
         })
       }, 1e3)
     } catch (err) {
