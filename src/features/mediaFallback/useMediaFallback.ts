@@ -4,7 +4,8 @@ import {useMediaFallbackSession} from './context'
 import {type MediaFallbackSession} from './session'
 
 function initialRoute(primary: string, session: MediaFallbackSession) {
-  return {primary, session, uri: session.preferredUrl(primary)}
+  const routes = session.routes(primary)
+  return {primary, session, routes, index: 0}
 }
 
 export function useMediaFallback(primary: string) {
@@ -15,15 +16,17 @@ export function useMediaFallback(primary: string) {
     route = initialRoute(primary, session)
     setSelected(route)
   }
+  const uri = route.routes[route.index]
   return {
-    uri: route.uri,
+    uri,
     loaded() {
-      if (route.uri !== primary) session.rememberRead(primary)
+      if (uri !== primary) session.rememberRead(primary)
     },
+    /** Moves to the next untried route; false once every route has failed. */
     retry() {
-      const alternate = session.alternateUrl(primary)
-      if (!alternate || route.uri === alternate) return false
-      setSelected({primary, session, uri: alternate})
+      if (route.index + 1 >= route.routes.length) return false
+      route = {...route, index: route.index + 1}
+      setSelected(route)
       return true
     },
   }

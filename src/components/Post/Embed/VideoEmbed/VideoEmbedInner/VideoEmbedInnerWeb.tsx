@@ -65,13 +65,19 @@ export function VideoEmbedInnerWeb({
     throw error
   }
 
+  // Swapping the playlist reloads the element, which pauses it. Resume once
+  // the replacement stream is ready if the viewer was already watching.
+  const resumeAfterRecoveryRef = useRef(false)
   const handleError = useNonReactiveCallback((err: Error | null) => {
+    const wasPlaying = !!videoRef.current && !videoRef.current.paused
     if (
       (err instanceof VideoNotFoundError ||
         (err instanceof HLSFatalError && err.type === 'networkError')) &&
       media.retry()
-    )
+    ) {
+      resumeAfterRecoveryRef.current = wasPlaying
       return
+    }
     setError(err)
   })
 
@@ -129,6 +135,10 @@ export function VideoEmbedInnerWeb({
             onWaiting={() => onPlaybackStateChange('buffering')}
             onCanPlay={() => {
               media.loaded()
+              if (resumeAfterRecoveryRef.current) {
+                resumeAfterRecoveryRef.current = false
+                videoRef.current?.play().catch(() => {})
+              }
               if (!videoRef.current?.paused) {
                 onPlaybackStateChange('playing')
               }

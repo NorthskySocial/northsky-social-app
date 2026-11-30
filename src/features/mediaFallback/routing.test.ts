@@ -1,4 +1,4 @@
-import {fallbackMediaUrl, isAccessDenial} from './routing'
+import {fallbackMediaUrl, isAccessDenial, primaryMediaUrl} from './routing'
 
 it('preserves image presets and maps public video paths to Blacksky streams', () => {
   const path = '/img/feed_fullsize/plain/did:plc:alice/blob@jpeg'
@@ -36,4 +36,17 @@ it('recognizes authorization and moderation denials', () => {
     new Error('Invalid video'),
   ])
     expect(isAccessDenial(error)).toBe(false)
+})
+
+it('maps fallback URLs back to the public URL they mirror', () => {
+  const image = 'https://cdn.bsky.app/img/feed_fullsize/plain/did:plc:a/b@jpeg'
+  const video = 'https://video.bsky.app/watch/did%3Aplc%3Aa/blob/playlist.m3u8'
+  for (const uri of [image, video])
+    expect(primaryMediaUrl(fallbackMediaUrl(uri)!)).toBe(uri)
+  for (const uri of [
+    image,
+    'https://cdn.coffeencode.cc/img/x/plain/did:plc:a/b@jpeg?token=x',
+    'https://video.blacksky.community/stream/a/b/other.mp4',
+  ])
+    expect(primaryMediaUrl(uri)).toBe(uri)
 })

@@ -110,9 +110,13 @@ export async function getVideoUploadLimits(
     })
 
   if (!limits.canUpload) {
+    // Keep the structured code so uploadVideo still recognizes the denial.
     if (isAccessDenial(limits))
-      throw new UploadLimitError(
-        [limits.error, limits.message].filter(Boolean).join(' '),
+      throw Object.assign(
+        new UploadLimitError(
+          [limits.error, limits.message].filter(Boolean).join(' '),
+        ),
+        {error: limits.error},
       )
     if (limits.message) {
       throw new UploadLimitError(limits.message)

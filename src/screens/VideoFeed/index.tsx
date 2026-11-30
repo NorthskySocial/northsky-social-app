@@ -118,7 +118,7 @@ import {Scrubber, VIDEO_PLAYER_BOTTOM_INSET} from './components/Scrubber'
 
 function createThreeVideoPlayers(
   sources: [string, string, string],
-  mediaSession: MediaFallbackSession,
+  getMediaSession: () => MediaFallbackSession,
 ): [VideoPlayer, VideoPlayer, VideoPlayer] {
   // android is typically slower and can't keep up with a 0.1 interval
   const eventInterval = platform({
@@ -126,13 +126,13 @@ function createThreeVideoPlayers(
     android: 0.5,
     default: 0.2,
   })
-  const p1 = createFeedPlayer(sources[0], mediaSession)
+  const p1 = createFeedPlayer(sources[0], getMediaSession)
   p1.loop = true
   p1.timeUpdateEventInterval = eventInterval
-  const p2 = createFeedPlayer(sources[1], mediaSession)
+  const p2 = createFeedPlayer(sources[1], getMediaSession)
   p2.loop = true
   p2.timeUpdateEventInterval = eventInterval
-  const p3 = createFeedPlayer(sources[2], mediaSession)
+  const p3 = createFeedPlayer(sources[2], getMediaSession)
   p3.loop = true
   p3.timeUpdateEventInterval = eventInterval
   return [p1, p2, p3]
@@ -199,6 +199,8 @@ type VideoItem = {
 
 function Feed() {
   const mediaSession = useMediaFallbackSession()
+  // Pooled players outlive account switches, so they read the live session.
+  const getMediaSession = useNonReactiveCallback(() => mediaSession)
   const {params} = useRoute<RouteProp<CommonNavigatorParams, 'VideoFeed'>>()
   const isFocused = useIsFocused()
   const {hasSession} = useSession()
@@ -353,7 +355,7 @@ function Feed() {
         if (nextVideo) args[(index + 1) % 3] = nextVideo
         const [player1, player2, player3] = createThreeVideoPlayers(
           args,
-          mediaSession,
+          getMediaSession,
         )
 
         setPlayers([player1, player2, player3])

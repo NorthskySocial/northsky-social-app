@@ -13,11 +13,20 @@ export class MediaFallbackSession {
     return this.enabled ? fallbackMediaUrl(uri) : undefined
   }
 
+  /**
+   * Every route for a public URL, most preferred first. A remembered alternate
+   * leads, but the primary stays available in case the alternate fails.
+   */
+  routes(primary: string) {
+    const alternate = this.alternateUrl(primary)
+    if (!alternate) return [primary]
+    return this.preferredOrigins.has(new URL(alternate).origin)
+      ? [alternate, primary]
+      : [primary, alternate]
+  }
+
   preferredUrl(uri: string) {
-    const alternate = this.alternateUrl(uri)
-    return alternate && this.preferredOrigins.has(new URL(alternate).origin)
-      ? alternate
-      : uri
+    return this.routes(uri)[0]
   }
 
   rememberRead(primary: string) {

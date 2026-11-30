@@ -15,6 +15,18 @@ export function fallbackMediaUrl(uri: string) {
     return BRAND.fallbackVideoService + '/stream/' + video.slice(1).join('/')
 }
 
+/** Maps a fallback URL back to the public URL it mirrors, if it is one. */
+export function primaryMediaUrl(uri: string) {
+  const candidate = uri.startsWith(BRAND.fallbackImageCdn + '/img/')
+    ? 'https://cdn.bsky.app' + uri.slice(BRAND.fallbackImageCdn.length)
+    : uri.startsWith(BRAND.fallbackVideoService + '/stream/')
+      ? 'https://video.bsky.app/watch/' +
+        uri.slice(BRAND.fallbackVideoService.length + '/stream/'.length)
+      : undefined
+  // Round-trip so only URLs the forward mapping produces are accepted.
+  return candidate && fallbackMediaUrl(candidate) === uri ? candidate : uri
+}
+
 export function isAccessDenial(error: unknown) {
   if (!error || typeof error !== 'object') return false
   if ('status' in error && (error.status === 403 || error.status === 401))
