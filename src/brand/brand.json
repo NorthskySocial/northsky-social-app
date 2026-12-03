@@ -13,5 +13,8 @@
   "ageAssurance": {
     "enabled": false,
     "adultAgeGateEnabled": true
+  },
+  "liveEvents": {
+    "enabled": false
   }
 }

@@ -47,6 +47,7 @@ import {GlobalLabelPreference} from '#/components/moderation/LabelPreference'
 import * as Toast from '#/components/Toast'
 import {Text} from '#/components/Typography'
 import {useAgeAssurance} from '#/ageAssurance'
+import {BRAND} from '#/brand/config'
 import {MODERATION_INBOX_ENABLED} from '#/brand/moderation' // northsky:
 import {IS_IOS} from '#/env'
 // northsky: Bluemoji adult-only emoji
@@ -471,14 +472,15 @@ export function ModerationScreenInner({
                     <Trans>
                       Adult content can only be enabled via the Web at{' '}
                       <InlineLinkText
-                        label={l`The Bluesky web application`}
+                        // northsky: adult-content settings open the branded web app
+                        label={l`The ${BRAND.appName} web application`}
                         to=""
                         onPress={evt => {
                           evt.preventDefault()
-                          void Linking.openURL('https://bsky.app/')
+                          void Linking.openURL(BRAND.baseUrl)
                           return false
                         }}>
-                        bsky.app
+                        {new URL(BRAND.baseUrl).host}
                       </InlineLinkText>
                       .
                     </Trans>
