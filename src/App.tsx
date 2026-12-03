@@ -83,6 +83,7 @@ import {
 import {getDeviceId} from '#/analytics/identifiers'
 import {BLACK_THEMES_OVERRIDE} from '#/brand/theme' // northsky: black theme
 import {IS_ANDROID, IS_IOS} from '#/env'
+import {LIVE_EVENTS_ENABLED} from '#/features/liveEvents/const'
 import {
   prefetchLiveEvents,
   Provider as LiveEventsProvider,
@@ -108,7 +109,9 @@ if (AGE_ASSURANCE_ENABLED) {
   void Geo.resolve()
 }
 void prefetchAgeAssuranceConfig()
-void prefetchLiveEvents()
+if (LIVE_EVENTS_ENABLED) {
+  void prefetchLiveEvents()
+}
 void prefetchAppConfig()
 
 function InnerApp() {

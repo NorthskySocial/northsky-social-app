@@ -14,6 +14,7 @@ import {IS_DEV, LIVE_EVENTS_URL} from '#/env'
 import {useLiveEventPreferences} from '#/features/liveEvents/preferences'
 import {type LiveEventsWorkerResponse} from '#/features/liveEvents/types'
 import {useDevMode} from '#/storage/hooks/dev-mode'
+import {LIVE_EVENTS_ENABLED} from './const'
 
 const qc = new QueryClient()
 const liveEventsQueryKey = ['live-events']
@@ -23,6 +24,7 @@ export const DEFAULT_LIVE_EVENTS = {
 }
 
 async function fetchLiveEvents(): Promise<LiveEventsWorkerResponse | null> {
+  if (!LIVE_EVENTS_ENABLED) return null
   try {
     const res = await fetch(`${LIVE_EVENTS_URL}/config`)
     if (!res.ok) return null
@@ -47,9 +49,10 @@ export function Provider({children}: React.PropsWithChildren<{}>) {
   const {data, refetch} = useQuery(
     {
       // keep this, prefectching handles initial load
+      enabled: LIVE_EVENTS_ENABLED,
       staleTime: 1000 * 15,
       queryKey: liveEventsQueryKey,
-      refetchInterval: 1000 * 60 * 5, // refetch every 5 minutes
+      refetchInterval: LIVE_EVENTS_ENABLED ? 1000 * 60 * 5 : false,
       async queryFn() {
         return fetchLiveEvents()
       },
@@ -58,11 +61,11 @@ export function Provider({children}: React.PropsWithChildren<{}>) {
   )
 
   useOnAppStateChange(state => {
-    if (state === 'active') void refetch()
+    if (LIVE_EVENTS_ENABLED && state === 'active') void refetch()
   })
 
   const ctx = useMemo(() => {
-    if (!data) return DEFAULT_LIVE_EVENTS
+    if (!LIVE_EVENTS_ENABLED || !data) return DEFAULT_LIVE_EVENTS
     const skipMuteFilter = isBskyTeam || IS_DEV
     const feeds = data.feeds.filter(f => {
       if (f.preview && !isBskyTeam) return false
