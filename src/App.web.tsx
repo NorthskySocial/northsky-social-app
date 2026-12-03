@@ -65,6 +65,7 @@ import {
   prefetchAgeAssuranceConfig,
   Provider as AgeAssuranceV2Provider,
 } from '#/ageAssurance'
+import {AGE_ASSURANCE_ENABLED} from '#/ageAssurance/const'
 import {
   AnalyticsContext,
   AnalyticsFeaturesContext,
@@ -86,10 +87,10 @@ import {Provider as HideBottomBarBorderProvider} from './lib/hooks/useHideBottom
 
 void identifyDevice(getDeviceId(), setupDeviceId)
 
-/**
- * Begin geolocation ASAP
- */
-void Geo.resolve()
+// northsky: geolocation is only needed when age assurance is enabled
+if (AGE_ASSURANCE_ENABLED) {
+  void Geo.resolve()
+}
 void prefetchAgeAssuranceConfig()
 void prefetchLiveEvents()
 void prefetchAppConfig()
@@ -221,9 +222,14 @@ function App() {
   const [isReady, setIsReady] = useState(false)
 
   useEffect(() => {
-    void Promise.all([initPersistedState(), Geo.resolve(), setupDeviceId]).then(
-      () => setIsReady(true),
-    )
+    const startupTasks: Promise<unknown>[] = [
+      initPersistedState(),
+      setupDeviceId,
+    ]
+    if (AGE_ASSURANCE_ENABLED) {
+      startupTasks.push(Geo.resolve())
+    }
+    void Promise.all(startupTasks).then(() => setIsReady(true))
   }, [])
 
   if (!isReady) {
