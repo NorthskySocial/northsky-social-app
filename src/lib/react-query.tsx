@@ -14,7 +14,10 @@ import {
 
 import {createPersistedQueryStorage} from '#/lib/persisted-query-storage'
 import {listenNetworkConfirmed, listenNetworkLost} from '#/state/events'
+import * as persisted from '#/state/persisted'
 import {isQueryPersisted} from '#/state/queries/util'
+// northsky: health checks follow the appview route for the active account
+import {resolveAppViewForService} from '#/brand/appview'
 import * as env from '#/env'
 import {IS_NATIVE, IS_WEB} from '#/env'
 import {
@@ -31,11 +34,18 @@ declare global {
 
 async function checkIsOnline(): Promise<boolean> {
   try {
+    const session = persisted.readLatest('session')
+    const activeAccount =
+      session.accounts.find(
+        account => account.did === session.currentAccount?.did,
+      ) ?? session.currentAccount
+    const appview = resolveAppViewForService(activeAccount?.service)
+
     const controller = new AbortController()
     setTimeout(() => {
       controller.abort()
     }, 15e3)
-    const res = await fetch('https://public.api.bsky.app/xrpc/_health', {
+    const res = await fetch(`${appview.url}/xrpc/_health`, {
       cache: 'no-store',
       signal: controller.signal,
     })
