@@ -36,6 +36,7 @@ import * as Prompt from '#/components/Prompt'
 import {RichText} from '#/components/RichText'
 import * as Toast from '#/components/Toast'
 import {useAnalytics} from '#/analytics'
+import {useProfileWithGlobalCounts} from '#/brand/useProfileWithGlobalCounts' // northsky: global counts
 import {IS_IOS, IS_NATIVE} from '#/env'
 import {InviteFriendsDialog} from '#/features/inviteFriends'
 import {ListeningToProfileStatus} from '#/features/listeningTo'
@@ -67,6 +68,7 @@ let ProfileHeaderStandard = ({
 }: Props): React.ReactNode => {
   const profile =
     useProfileShadow<app.bsky.actor.defs.ProfileViewDetailed>(profileUnshadowed)
+  const profileWithGlobalCounts = useProfileWithGlobalCounts(profile) // northsky: known followers come from Bluesky
   const {currentAccount} = useSession()
   const {_} = useLingui()
   const moderation = useMemo(
@@ -180,10 +182,12 @@ let ProfileHeaderStandard = ({
 
               {!isMe &&
                 !isBlockedUser &&
-                shouldShowKnownFollowers(profile.viewer?.knownFollowers) && (
+                shouldShowKnownFollowers(
+                  profileWithGlobalCounts.viewer?.knownFollowers,
+                ) && (
                   <View style={[a.flex_row, a.align_center, a.gap_sm]}>
                     <KnownFollowers
-                      profile={profile}
+                      profile={profileWithGlobalCounts}
                       moderationOpts={moderationOpts}
                     />
                   </View>

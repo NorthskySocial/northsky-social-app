@@ -1,13 +1,10 @@
-import {type app} from '#/lexicons'
-import {type AppView, FALLBACK_APPVIEW} from '../appview'
-import {getProfileWithGlobalCounts} from '../globalProfileCounts'
+import {type Client} from '@atproto/lex'
 
-jest.mock('#/logger')
-
-const BLACKSKY_APPVIEW: AppView = {
-  url: 'https://api.blacksky.community',
-  did: 'did:web:api.blacksky.community',
-}
+import {app} from '#/lexicons'
+import {
+  fetchBlueskyProfile,
+  mergeGlobalProfileCounts,
+} from '../globalProfileCounts'
 
 const BLACKSKY_PROFILE: app.bsky.actor.defs.ProfileViewDetailed = {
   did: 'did:plc:profile',
@@ -36,19 +33,11 @@ const BLUESKY_PROFILE: app.bsky.actor.defs.ProfileViewDetailed = {
   },
 }
 
-describe('getProfileWithGlobalCounts', () => {
-  it('merges Bluesky counts into the routed profile', async () => {
-    const request = jest
-      .fn<
-        Promise<app.bsky.actor.defs.ProfileViewDetailed>,
-        [opts?: {service: string}]
-      >()
-      .mockResolvedValueOnce(BLACKSKY_PROFILE)
-      .mockResolvedValueOnce(BLUESKY_PROFILE)
-
-    await expect(
-      getProfileWithGlobalCounts(BLACKSKY_APPVIEW, 'getProfile', request),
-    ).resolves.toMatchObject({
+describe('mergeGlobalProfileCounts', () => {
+  it('merges Bluesky counts into the routed profile', () => {
+    expect(
+      mergeGlobalProfileCounts(BLACKSKY_PROFILE, BLUESKY_PROFILE),
+    ).toMatchObject({
       displayName: 'Blacksky name',
       followersCount: 8_764,
       followsCount: 2_138,
@@ -60,33 +49,35 @@ describe('getProfileWithGlobalCounts', () => {
         },
       },
     })
-    expect(request).toHaveBeenNthCalledWith(1)
-    expect(request).toHaveBeenNthCalledWith(2, {
-      service: `${FALLBACK_APPVIEW.did}#bsky_appview`,
+  })
+
+  it('keeps the routed counts when Bluesky has none', () => {
+    expect(
+      mergeGlobalProfileCounts(BLACKSKY_PROFILE, {
+        did: 'did:plc:profile',
+        handle: 'profile.test',
+      }),
+    ).toMatchObject({
+      followersCount: 5_716,
+      followsCount: 4_167,
+      postsCount: 47_404,
+      viewer: {muted: true},
     })
   })
+})
 
-  it('uses the routed profile when Bluesky fails', async () => {
-    const request = jest
-      .fn<
-        Promise<app.bsky.actor.defs.ProfileViewDetailed>,
-        [opts?: {service: string}]
-      >()
-      .mockResolvedValueOnce(BLACKSKY_PROFILE)
-      .mockRejectedValueOnce(new Error('Bluesky unavailable'))
+describe('fetchBlueskyProfile', () => {
+  it('reads the profile from the Bluesky appview', async () => {
+    const call = jest.fn().mockResolvedValue(BLUESKY_PROFILE)
+    const client = {call} as unknown as Client
 
-    await expect(
-      getProfileWithGlobalCounts(BLACKSKY_APPVIEW, 'getProfile', request),
-    ).resolves.toBe(BLACKSKY_PROFILE)
-  })
-
-  it('uses one request when the routed appview is Bluesky', async () => {
-    const request = jest.fn().mockResolvedValue(BLUESKY_PROFILE)
-
-    await expect(
-      getProfileWithGlobalCounts(FALLBACK_APPVIEW, 'getProfile', request),
-    ).resolves.toBe(BLUESKY_PROFILE)
-    expect(request).toHaveBeenCalledTimes(1)
-    expect(request).toHaveBeenCalledWith()
+    await expect(fetchBlueskyProfile(client, 'did:plc:profile')).resolves.toBe(
+      BLUESKY_PROFILE,
+    )
+    expect(call).toHaveBeenCalledWith(
+      app.bsky.actor.getProfile,
+      {actor: 'did:plc:profile'},
+      {service: 'did:web:api.bsky.app#bsky_appview'},
+    )
   })
 })

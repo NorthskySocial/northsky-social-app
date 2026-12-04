@@ -8,15 +8,17 @@ import {formatCount} from '#/view/com/util/numeric/format'
 import {atoms as a, useTheme} from '#/alf'
 import {InlineLinkText} from '#/components/Link'
 import {Text} from '#/components/Typography'
+import {useProfileWithGlobalCounts} from '#/brand/useProfileWithGlobalCounts' // northsky: global counts
 import {type app} from '#/lexicons'
 
 export function ProfileHeaderMetrics({
-  profile,
+  profile: shadowedProfile,
 }: {
   profile: Shadow<app.bsky.actor.defs.ProfileViewDetailed>
 }) {
   const t = useTheme()
   const {_, i18n} = useLingui()
+  const profile = useProfileWithGlobalCounts(shadowedProfile) // northsky: Bluesky's global counts
   const following = formatCount(i18n, profile.followsCount || 0)
   const followers = formatCount(i18n, profile.followersCount || 0)
   const pluralizedFollowers = plural(profile.followersCount || 0, {

@@ -1,5 +1,5 @@
 import {type Client} from '@atproto/lex'
-import {type AtIdentifierString, AtUri} from '@atproto/syntax'
+import {AtUri} from '@atproto/syntax'
 import {useQuery} from '@tanstack/react-query'
 
 import {getRecordByUri, resolveMiniDoc} from '#/lib/slingshot/client'
@@ -11,6 +11,7 @@ import {
   hydrateProfileView,
 } from '#/lib/slingshot/hydrate'
 import {isNetworkError, shouldRetryError} from '#/lib/strings/errors'
+import {getErrorStatus} from '#/lib/xrpc-error'
 import {STALE} from '#/state/queries'
 import {createQueryKey} from '#/state/queries/util'
 import {useAppviewClient} from '#/state/session'
@@ -20,30 +21,30 @@ import * as bsky from '#/types/bsky'
 
 const THIRTY_DAYS = 30 * 24 * 60 * 60 * 1000
 const LABELS_PAGE_SIZE = 100
+const MAX_LABEL_PAGES = 5
 const slingshotRecordQueryKey = (atUri: string) =>
   createQueryKey('slingshot-record', {atUri, labelerDids: APP_LABELER_DIDS})
 
 /*
  * Slingshot serves the raw record, which carries no labels. The app labelers
  * are asked for them separately, so a labelled post recovered this way is
- * still moderated. When neither the label query nor the author fallback
- * answers, the caller drops the recovery rather than render unlabelled
- * content.
+ * still moderated. When the label query fails, or has more pages than the
+ * bound allows, the caller drops the recovery rather than render content
+ * with missing labels. There is no second lookup: a recovery often runs
+ * because the appview is failing, and more requests would add to its load.
  */
 async function getPostLabels({
   client,
   uri,
-  authorDid,
 }: {
   client: Client
   uri: string
-  authorDid: string
 }): Promise<com.atproto.label.defs.Label[] | undefined> {
   try {
     let cursor: string | undefined
     const labels: com.atproto.label.defs.Label[] = []
 
-    do {
+    for (let page = 0; page < MAX_LABEL_PAGES; page++) {
       const response = await client.call(com.atproto.label.queryLabels, {
         uriPatterns: [uri],
         sources: APP_LABELER_DIDS,
@@ -52,18 +53,12 @@ async function getPostLabels({
       })
       labels.push(...response.labels)
       cursor = response.cursor
-    } while (cursor)
-
-    return labels
-  } catch {
-    try {
-      const profile = await client.call(app.bsky.actor.getProfile, {
-        actor: authorDid as AtIdentifierString,
-      })
-      return profile.labels?.length ? profile.labels : undefined
-    } catch {
-      return undefined
+      if (!cursor) return labels
     }
+
+    return undefined
+  } catch {
+    return undefined
   }
 }
 
@@ -133,6 +128,13 @@ export async function getPostThreadWithSlingshotFallback({
     if (!isNetworkError(error) && !shouldRetryError(error)) {
       throw error
     }
+    /*
+     * A recovery asks the same appview for labels. When the appview is rate
+     * limiting, that request would be refused too and would add to the load.
+     */
+    if (getErrorStatus(error) === 429) {
+      throw error
+    }
 
     const fallback = await getFallbackThread()
     if (fallback) return fallback
@@ -179,7 +181,6 @@ async function getSlingshotPostData({
   const labels = await getPostLabels({
     client,
     uri: record.uri,
-    authorDid: miniDoc.did,
   })
   if (!labels) return undefined
 
