@@ -1,10 +1,12 @@
-import {useCallback} from 'react'
+import {useCallback, useMemo} from 'react'
 import {moderateProfile, type ModerationOpts} from '@bsky/sdk/moderation'
 import {keepPreviousData, useQuery, useQueryClient} from '@tanstack/react-query'
 
 import {isJustAMute, moduiContainsHideableOffense} from '#/lib/moderation'
 // northsky: typeahead routing
 import {searchActorsTypeaheadVia} from '#/lib/typeahead/client'
+// northsky: typeahead debounce
+import {debounceLatest, waitForTypingPause} from '#/lib/typeahead/debounce'
 import {logger} from '#/logger'
 import {STALE} from '#/state/queries'
 import {useAppview, useAppviewClient} from '#/state/session'
@@ -39,8 +41,10 @@ export function useActorAutocompleteQuery(
     staleTime: STALE.MINUTES.ONE,
     // northsky: appended appview so switching accounts does not reuse results
     queryKey: [...RQKEY(prefix || ''), appview.did],
-    async queryFn() {
+    async queryFn({signal}) {
       if (!prefix) return []
+      // northsky: wait for typing to pause; each lookup costs appview requests
+      await waitForTypingPause(signal)
       // northsky: appviews without typeahead use the brand service
       return searchActorsTypeaheadVia(appview, client, {
         q: prefix,
@@ -68,7 +72,7 @@ export function useActorAutocompleteFn() {
   const client = useAppviewClient()
   const appview = useAppview() // northsky: typeahead may come from another service
 
-  return useCallback(
+  const lookup = useCallback(
     async ({query: rawQuery, limit = 8}: {query: string; limit?: number}) => {
       const query = rawQuery.toLowerCase()
       let res
@@ -97,6 +101,9 @@ export function useActorAutocompleteFn() {
     },
     [queryClient, moderationOpts, client, appview],
   )
+
+  // northsky: one lookup per typing pause; the composer asks per keystroke
+  return useMemo(() => debounceLatest(lookup), [lookup])
 }
 
 function computeSuggestions({
