@@ -105,6 +105,7 @@ export const PROD_FEEDS = [
   `feedgen|${PROD_DEFAULT_FEED('thevids')}`,
   `feedgen|${PROD_DEFAULT_FEED('atmosphere-activity')}`,
   `feedgen|${PROD_DEFAULT_FEED('atmosphere-articles')}`,
+  `feedgen|${PROD_DEFAULT_FEED('atmosphere-publications')}`,
   `feedgen|${PROD_DEFAULT_FEED('atmosphere-galleries')}`,
 ]
 

@@ -96,14 +96,64 @@ export const STORY_GROUPS: {title: string; stories: Story[]}[] = [
           })),
         ),
       },
+    ],
+  },
+  {
+    title: 'Atmosphere',
+    stories: [
       {
-        id: 'site-standard',
-        title: 'SiteStandard v2',
+        id: 'atmosphere-document',
+        title: 'Document',
         component: lazy(() =>
-          import('#/components/atmosphere/SiteStandard/Storybook').then(
+          import('#/components/atmosphere/StandardSite/Storybook').then(
+            module => ({default: module.DocumentStorybook}),
+          ),
+        ),
+      },
+      {
+        id: 'atmosphere-publication',
+        title: 'Publication',
+        component: lazy(() =>
+          import('#/components/atmosphere/StandardSite/Storybook').then(
+            module => ({default: module.PublicationStorybook}),
+          ),
+        ),
+      },
+      {
+        id: 'atmosphere-photo-card',
+        title: 'Photo card',
+        component: lazy(() =>
+          import('#/components/atmosphere/PhotoCard/Storybook').then(
             module => ({
-              default: module.SiteStandardStorybook,
+              default: module.PhotoCardStorybook,
             }),
+          ),
+        ),
+      },
+      {
+        id: 'atmosphere-dialogs',
+        title: 'Dialogs',
+        component: lazy(() =>
+          import('#/components/atmosphere/Dialogs/Storybook').then(module => ({
+            default: module.AtmosphereDialogsStorybook,
+          })),
+        ),
+      },
+      {
+        id: 'atmosphere-app-listing',
+        title: 'App listing',
+        component: lazy(() =>
+          import('#/screens/Atmosphere/components/AppCard/Storybook').then(
+            module => ({default: module.AppListingStorybook}),
+          ),
+        ),
+      },
+      {
+        id: 'atmosphere-featured-app-cards',
+        title: 'App cards',
+        component: lazy(() =>
+          import('#/screens/Atmosphere/components/AppCard/Storybook').then(
+            module => ({default: module.AppCardStorybook}),
           ),
         ),
       },
@@ -181,6 +231,15 @@ export const STORY_GROUPS: {title: string; stories: Story[]}[] = [
         component: lazy(() =>
           import('./Notifications').then(module => ({
             default: module.Notifications,
+          })),
+        ),
+      },
+      {
+        id: 'post-image',
+        title: 'Post image',
+        component: lazy(() =>
+          import('#/features/postImage/Storybook').then(module => ({
+            default: module.PostImageStorybook,
           })),
         ),
       },

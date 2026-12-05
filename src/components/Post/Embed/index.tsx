@@ -37,11 +37,15 @@ import {isStandardSiteEmbed} from '#/components/Post/Embed/StandardSiteEmbed/uti
 import {RichText} from '#/components/RichText'
 import {Embed as StarterPackCard} from '#/components/StarterPack/StarterPackCard'
 import {SubtleHover} from '#/components/SubtleHover'
+<<<<<<< HEAD
 import {GradientRing} from '#/brand/GradientRing' // northsky: gradient-ring quote frame
 // northsky: custom-lexicon rendering extension point
 // northsky: rich rendering for recognized external links (e.g. Tangled snippets)
 import {matchCustomEmbed} from '#/features/customEmbeds/registry'
 import {CustomRecordRenderer} from '#/features/customRecords/CustomRecordRenderer'
+=======
+import {useAnalytics} from '#/analytics'
+>>>>>>> upstream/main
 import {app} from '#/lexicons'
 import * as bsky from '#/types/bsky'
 import {
@@ -49,6 +53,7 @@ import {
   type EmbedType,
   parseEmbed,
 } from '#/types/bsky/post'
+import {AtmosphereEmbed, getAtmosphereEmbedContent} from './AtmosphereEmbed'
 import {ChatInviteEmbed} from './ChatInviteEmbed'
 import {ExternalEmbed} from './ExternalEmbed'
 import {ModeratedFeedEmbed} from './FeedEmbed'
@@ -108,6 +113,7 @@ function MediaEmbed({
 }: CommonProps & {
   embed: TEmbed
 }) {
+  const ax = useAnalytics()
   switch (embed.type) {
     case 'images':
     case 'gallery': {
@@ -120,6 +126,18 @@ function MediaEmbed({
       )
     }
     case 'link': {
+      if (ax.features.enabled(ax.features.PostAtmosphereEmbedEnable)) {
+        const content = getAtmosphereEmbedContent(embed.view.data)
+        if (content) {
+          return (
+            <AtmosphereEmbed
+              {...rest}
+              content={content}
+              external={embed.view.external}
+            />
+          )
+        }
+      }
       const atProvider = getAtCardProvider(embed.view.external.uri)
       if (atProvider || isStandardSiteEmbed(embed.view.external)) {
         return (
