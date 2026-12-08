@@ -25,16 +25,17 @@ import * as Dialog from '#/components/Dialog'
 import {useGlobalDialogsControlContext} from '#/components/dialogs/Context'
 import * as Toggle from '#/components/forms/Toggle'
 import {useDelayedLoading} from '#/components/hooks/useDelayedLoading'
-import {ArrowRotateCounterClockwise_Stroke2_Corner0_Rounded as Retry} from '#/components/icons/ArrowRotate'
+import {ArrowRotateCounterClockwise_Stroke2_Corner0_Rounded as RetryIcon} from '#/components/icons/Arrow'
 import {
-  Check_Stroke2_Corner0_Rounded as CheckThin,
-  CheckThick_Stroke2_Corner0_Rounded as Check,
+  Check_Stroke2_Corner0_Rounded as CheckThinIcon,
+  CheckThick_Stroke2_Corner0_Rounded as CheckIcon,
 } from '#/components/icons/Check'
-import {PaperPlane_Stroke2_Corner0_Rounded as PaperPlane} from '#/components/icons/PaperPlane'
-import {SquareArrowTopRight_Stroke2_Corner0_Rounded as SquareArrowTopRight} from '#/components/icons/SquareArrowTopRight'
-import {TimesLarge_Stroke2_Corner0_Rounded as X} from '#/components/icons/Times'
+import {PaperPlane_Stroke2_Corner0_Rounded as PaperPlaneIcon} from '#/components/icons/PaperPlane'
+import {SquareArrowTopRight_Stroke2_Corner0_Rounded as SquareArrowTopRightIcon} from '#/components/icons/Square'
+import {TimesLarge_Stroke2_Corner0_Rounded as XIcon} from '#/components/icons/TimesLarge'
 import {createStaticClick, InlineLinkText, Link} from '#/components/Link'
 import {Loader} from '#/components/Loader'
+import * as Toast from '#/components/Toast'
 import {Text} from '#/components/Typography'
 import {useAnalytics} from '#/analytics'
 import {IS_NATIVE} from '#/env'
@@ -88,6 +89,7 @@ export function GlobalReportDialog() {
     <ReportDialog
       control={control}
       subject={value?.subject}
+      showSuccessToast
       onAfterSubmit={value?.onAfterSubmit}
     />
   )
@@ -320,6 +322,9 @@ function Inner(
       // give time for user feedback
       setTimeout(() => {
         props.control.close(() => {
+          if (props.showSuccessToast) {
+            Toast.show(l`Report submitted`, {type: 'success'})
+          }
           props.onAfterSubmit?.({reason: state.selectedOption?.reason})
         })
       }, 1e3)
@@ -416,7 +421,7 @@ function Inner(
                   <ButtonText>
                     <Trans>Retry</Trans>
                   </ButtonText>
-                  <ButtonIcon icon={Retry} />
+                  <ButtonIcon icon={RetryIcon} />
                 </Admonition.Button>
               </Admonition.Row>
             </Admonition.Outer>
@@ -437,7 +442,7 @@ function Inner(
                     onPress={() => {
                       dispatch({type: 'clearCategory'})
                     }}>
-                    <ButtonIcon icon={X} />
+                    <ButtonIcon icon={XIcon} />
                   </Button>
                 </View>
               ) : (
@@ -480,7 +485,7 @@ function Inner(
                               request, or regulatory compliance issue?
                             </Trans>
                           </Text>
-                          <SquareArrowTopRight
+                          <SquareArrowTopRightIcon
                             size="sm"
                             fill={t.atoms.text.color}
                           />
@@ -516,7 +521,7 @@ function Inner(
                   onPress={() => {
                     dispatch({type: 'clearOption'})
                   }}>
-                  <ButtonIcon icon={X} />
+                  <ButtonIcon icon={XIcon} />
                 </Button>
               </View>
               {state.ncii && (
@@ -581,7 +586,7 @@ function Inner(
                           onPress={() => {
                             dispatch({type: 'clearLabeler'})
                           }}>
-                          <ButtonIcon icon={X} />
+                          <ButtonIcon icon={XIcon} />
                         </Button>
                       </View>
                     )}
@@ -719,7 +724,13 @@ function Inner(
                   <Trans>Submit report</Trans>
                 </ButtonText>
                 <ButtonIcon
-                  icon={isSuccess ? CheckThin : isPending ? Loader : PaperPlane}
+                  icon={
+                    isSuccess
+                      ? CheckThinIcon
+                      : isPending
+                        ? Loader
+                        : PaperPlaneIcon
+                  }
                 />
               </Button>
 
@@ -828,7 +839,7 @@ function StepTitle({
           },
         ]}>
         {completed ? (
-          <Check width={12} />
+          <CheckIcon width={12} />
         ) : (
           <Text
             style={[
@@ -1017,7 +1028,7 @@ function NciiQualification({
                   intimate imagery (NCII) form.
                 </Trans>
               </Text>
-              <SquareArrowTopRight size="sm" fill={t.atoms.text.color} />
+              <SquareArrowTopRightIcon size="sm" fill={t.atoms.text.color} />
             </View>
           )}
         </Link>

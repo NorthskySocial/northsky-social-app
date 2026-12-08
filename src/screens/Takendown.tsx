@@ -24,6 +24,11 @@ import {submitModerationAppeal} from '#/brand/appeals'
 // northsky: takedowns come from the account's PDS, which may not be Northsky
 import {getHostModerationInfo, getHostModServiceProxy} from '#/brand/moderation'
 import {IS_WEB} from '#/env'
+<<<<<<< HEAD
+=======
+import {tools} from '#/lexicons'
+import {navigate} from '#/Navigation'
+>>>>>>> upstream/main
 
 const COL_WIDTH = 400
 
@@ -223,6 +228,26 @@ export function Takendown() {
                   decision if you believe it was made in error.
                 </Trans>
               </P>
+            )}
+
+            {!isAppealling && (
+              <View style={[a.mt_lg]}>
+                <Button
+                  variant="ghost"
+                  color="secondary"
+                  size="large"
+                  label={_(msg`View your moderation inbox`)}
+                  onPress={() =>
+                    void navigate({
+                      name: 'ModerationInbox',
+                      params: {tab: 'account'},
+                    })
+                  }>
+                  <ButtonText>
+                    <Trans>View your moderation inbox</Trans>
+                  </ButtonText>
+                </Button>
+              </View>
             )}
 
             {webLayout && (

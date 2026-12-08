@@ -145,8 +145,17 @@ export type Account = {
   labelers?: string[]
 
   /**
+<<<<<<< HEAD
    * northsky: resumable checkpoint of the last appview data transfer for
    * this account. See `src/features/appViewTransfer/`.
    */
   appViewTransfer?: AppViewTransferCheckpoint
+=======
+   * Whether the share sheet last found any recent chats to show. Read when the
+   * sheet opens, so an account without chats doesn't get a grid of
+   * placeholders that then collapses. Unset until the sheet has loaded chats
+   * once.
+   */
+  shareSheetHasChats?: boolean
+>>>>>>> upstream/main
 }

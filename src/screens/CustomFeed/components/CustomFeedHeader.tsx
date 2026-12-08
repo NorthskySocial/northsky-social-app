@@ -47,16 +47,17 @@ import {
   useReportDialogControl,
 } from '#/components/moderation/ReportDialog'
 import {RichText} from '#/components/RichText'
-import {
-  ShareSheet,
-  useShareSheetEnabled,
-} from '#/components/ShareDialog/ShareSheet'
+import {ShareSheet} from '#/components/ShareDialog/ShareSheet'
 import * as Toast from '#/components/Toast'
 import {Text} from '#/components/Typography'
 import {useAnalytics} from '#/analytics'
+<<<<<<< HEAD
 // northsky: size-independent hover feedback
 import {BRAND, useMeasuredScale} from '#/brand'
 import {IS_WEB} from '#/env'
+=======
+import {IS_NATIVE, IS_WEB} from '#/env'
+>>>>>>> upstream/main
 
 // northsky: distance the feed title hover wash grows, matching what it grew
 // by before it was measured in pixels.
@@ -106,7 +107,6 @@ export function CustomFeedHeader({
   const {gtMobile} = useBreakpoints()
   const infoControl = Dialog.useDialogControl()
   const shareSheetControl = Dialog.useDialogControl()
-  const shareSheetEnabled = useShareSheetEnabled()
   const haptics = useHaptics()
 
   /* northsky: the hover wash sits behind a title that wraps to two lines, so
@@ -441,12 +441,12 @@ export function CustomFeedHeader({
             onTogglePinned={() => void onTogglePinned()}
             isFeedStateChangePending={isFeedStateChangePending}
             onOpenShareSheet={
-              shareSheetEnabled ? () => shareSheetControl.open() : undefined
+              IS_NATIVE ? () => shareSheetControl.open() : undefined
             }
           />
         </Dialog.ScrollableInner>
       </Dialog.Outer>
-      {shareSheetEnabled && (
+      {IS_NATIVE && (
         <ShareSheet
           control={shareSheetControl}
           subject={{
@@ -675,6 +675,7 @@ function DialogInner({
             {info.view && (
               <ReportDialog
                 control={reportDialogControl}
+                showSuccessToast
                 subject={{
                   ...info.view,
                   $type: 'app.bsky.feed.defs#generatorView',
