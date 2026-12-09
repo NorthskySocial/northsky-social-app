@@ -186,6 +186,8 @@ func (srv *Server) WebOEmbed(c echo.Context) error {
 	if post.Author.DisplayName != nil {
 		data.AuthorName = fmt.Sprintf("%s (@%s)", *post.Author.DisplayName, post.Author.Handle)
 	}
+	// northsky: allow CDNs and unfurlers to cache populated oEmbed responses
+	c.Response().Header().Set(echo.HeaderCacheControl, "public, max-age=300, s-maxage=300, stale-while-revalidate=600")
 	return c.JSON(http.StatusOK, data)
 }
 
@@ -217,5 +219,7 @@ func (srv *Server) WebPostEmbed(c echo.Context) error {
 		}
 	*/
 
+	// northsky: allow CDNs and browsers to cache the static embed iframe shell
+	c.Response().Header().Set(echo.HeaderCacheControl, "public, max-age=60, s-maxage=300, stale-while-revalidate=600")
 	return c.Render(http.StatusOK, "postEmbed.html", nil)
 }

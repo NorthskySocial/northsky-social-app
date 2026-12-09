@@ -30,6 +30,7 @@ import (
 	"github.com/bluesky-social/indigo/util/cliutil"
 	"github.com/bluesky-social/indigo/xrpc"
 	"github.com/bluesky-social/social-app/bskyweb"
+	"github.com/bluesky-social/social-app/bskyweb/appview" // northsky: AppView cache and fallback
 
 	"github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
@@ -42,6 +43,9 @@ import (
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 	"github.com/urfave/cli/v2"
 )
+
+// northsky: public cache header for successfully populated embed/preview responses
+const embedCacheControl = "public, max-age=60, s-maxage=300, stale-while-revalidate=600"
 
 type Server struct {
 	echo         *echo.Echo
@@ -135,8 +139,24 @@ func serve(cctx *cli.Context) error {
 	e := echo.New()
 
 	// create a new session (no auth)
+	// northsky: cache GET responses, coalesce concurrent hits, and fail over on 429/5xx
+	_, fallbackEnvSet := os.LookupEnv("ATP_FALLBACK_APPVIEW_HOST")
+	fallbackAppviewHost := appview.ResolveFallbackHost(
+		appviewHost,
+		cctx.String("fallback-appview-host"),
+		cctx.IsSet("fallback-appview-host") || fallbackEnvSet,
+	)
+	xrpcHTTPClient := cliutil.NewHttpClient()
+	xrpcHTTPClient.Transport = appview.NewTransport(appview.Options{
+		Base:         xrpcHTTPClient.Transport,
+		FallbackHost: fallbackAppviewHost,
+		CacheTTL:     cctx.Duration("appview-cache-ttl"),
+		OnFallback: func(reason string, target *url.URL) {
+			log.Warnf("appview request failed (%s); falling back to %s", reason, target.Host)
+		},
+	})
 	xrpcc := &xrpc.Client{
-		Client: cliutil.NewHttpClient(),
+		Client: xrpcHTTPClient,
 		Host:   appviewHost,
 	}
 
@@ -821,6 +841,8 @@ func (srv *Server) WebPost(c echo.Context) error {
 		log.Warnf("failed to build post JSON-LD for %s: %v", uri, err)
 	}
 
+	// northsky: allow shared caches and unfurlers to cache populated public post embeds
+	c.Response().Header().Set(echo.HeaderCacheControl, embedCacheControl)
 	return c.Render(http.StatusOK, "post.html", data)
 }
 
@@ -862,6 +884,8 @@ func (srv *Server) WebStarterPack(c echo.Context) error {
 	if srv.cfg.ogcardHost != "" {
 		data["imgThumbUrl"] = fmt.Sprintf("%s/start/%s/%s", srv.cfg.ogcardHost, identifier, rkey)
 	}
+	// northsky: allow shared caches and unfurlers to cache populated starter pack embeds
+	c.Response().Header().Set(echo.HeaderCacheControl, embedCacheControl)
 	return c.Render(http.StatusOK, "starterpack.html", data)
 }
 
@@ -900,6 +924,8 @@ func (srv *Server) WebChatInvite(c echo.Context) error {
 		// bskyogcard registers this route as /chat-invite/:code, not /chat/:code.
 		data["imgThumbUrl"] = fmt.Sprintf("%s/chat-invite/%s", srv.cfg.ogcardHost, code)
 	}
+	// northsky: allow shared caches and unfurlers to cache populated chat invite embeds
+	c.Response().Header().Set(echo.HeaderCacheControl, embedCacheControl)
 	return c.Render(http.StatusOK, "chatinvite.html", data)
 }
 
@@ -1005,6 +1031,10 @@ func (srv *Server) WebProfile(c echo.Context) error {
 		log.Warnf("failed to build profile JSON-LD for %s: %v", pv.Did, err)
 	}
 
+	if unauthedViewingOkay {
+		// northsky: allow shared caches and unfurlers to cache populated public profile embeds
+		c.Response().Header().Set(echo.HeaderCacheControl, embedCacheControl)
+	}
 	return c.Render(http.StatusOK, "profile.html", data)
 }
 
@@ -1051,6 +1081,8 @@ func (srv *Server) WebFeed(c echo.Context) error {
 	data["feedView"] = fgv.View
 	data["requestURI"] = fmt.Sprintf("https://%s%s", req.Host, req.URL.Path)
 
+	// northsky: allow shared caches and unfurlers to cache populated feed embeds
+	c.Response().Header().Set(echo.HeaderCacheControl, embedCacheControl)
 	return c.Render(http.StatusOK, "feed.html", data)
 }
 
