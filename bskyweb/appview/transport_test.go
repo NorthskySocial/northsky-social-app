@@ -44,6 +44,26 @@ func TestResolveFallbackHost(t *testing.T) {
 			want:    "",
 		},
 		{
+			name:    "other 127.0.0.0/8 loopback ip stays local by default",
+			primary: "http://127.0.0.2:2584",
+			want:    "",
+		},
+		{
+			name:    "ipv6 loopback stays local by default",
+			primary: "http://[::1]:2584",
+			want:    "",
+		},
+		{
+			name:    "ipv4-mapped loopback stays local by default",
+			primary: "http://[::ffff:127.0.0.1]:2584",
+			want:    "",
+		},
+		{
+			name:    "subdomain of localhost stays local by default",
+			primary: "http://dev.localhost:2584",
+			want:    "",
+		},
+		{
 			name:       "explicit none disables fallback",
 			primary:    "https://api.blacksky.community",
 			configured: "none",

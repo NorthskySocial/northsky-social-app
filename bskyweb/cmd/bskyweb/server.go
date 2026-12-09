@@ -601,6 +601,8 @@ func (srv *Server) errorHandler(err error, c echo.Context) {
 		code = he.Code
 	}
 	c.Logger().Error(err)
+	// northsky: never let error responses inherit a public embed Cache-Control header
+	c.Response().Header().Set(echo.HeaderCacheControl, "no-cache")
 	data := srv.NewTemplateContext()
 	data["statusCode"] = code
 	if err := c.Render(code, "error.html", data); err != nil {

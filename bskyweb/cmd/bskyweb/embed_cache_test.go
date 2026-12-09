@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -240,5 +241,46 @@ func TestWebProfileAndRSSCacheHeaders(t *testing.T) {
 	e.ServeHTTP(recGeneric, httptest.NewRequest(http.MethodGet, "/settings", nil))
 	if got := recGeneric.Header().Get(echo.HeaderCacheControl); got != "no-cache" {
 		t.Fatalf("generic page Cache-Control = %q, want no-cache", got)
+	}
+}
+
+type failingRenderer struct{}
+
+func (failingRenderer) Render(io.Writer, string, any, echo.Context) error {
+	return errors.New("template fragment unavailable")
+}
+
+func TestErrorHandlerResetsEmbedCacheControl(t *testing.T) {
+	post := postViewJSON(
+		"at://did:plc:alice/app.bsky.feed.post/post123",
+		"did:plc:alice", "alice.northsky.social",
+		map[string]any{"$type": "app.bsky.feed.post", "text": "hello northsky", "createdAt": "2026-10-01T00:00:00.000Z"},
+		0,
+	)
+	av := appviewWithThread(t, map[string]any{
+		"$type": "app.bsky.feed.defs#threadViewPost",
+		"post":  post,
+	})
+	defer av.Close()
+
+	e := echo.New()
+	e.HideBanner = true
+	e.Renderer = failingRenderer{}
+	srv := &Server{
+		echo:  e,
+		xrpcc: &xrpc.Client{Client: av.Client(), Host: av.URL},
+		cfg:   &Config{},
+	}
+	e.HTTPErrorHandler = srv.errorHandler
+	e.GET("/profile/:handleOrDID/post/:rkey", srv.WebPost)
+
+	rec := httptest.NewRecorder()
+	e.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/profile/alice.northsky.social/post/post123", nil))
+
+	if rec.Code != http.StatusInternalServerError {
+		t.Fatalf("status = %d, want 500", rec.Code)
+	}
+	if got := rec.Header().Get(echo.HeaderCacheControl); got != "no-cache" {
+		t.Fatalf("error response Cache-Control = %q, want no-cache", got)
 	}
 }
