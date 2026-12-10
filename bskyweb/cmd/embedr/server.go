@@ -7,6 +7,7 @@ import (
 	"html/template"
 	"io/fs"
 	"net/http"
+	"net/url"
 	"os"
 	"os/signal"
 	"strings"
@@ -19,6 +20,7 @@ import (
 	"github.com/bluesky-social/indigo/util/cliutil"
 	"github.com/bluesky-social/indigo/xrpc"
 	"github.com/bluesky-social/social-app/bskyweb"
+	"github.com/bluesky-social/social-app/bskyweb/appview" // northsky: AppView cache and fallback
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 
 	"github.com/labstack/echo-contrib/echoprometheus"
@@ -48,8 +50,24 @@ func serve(cctx *cli.Context) error {
 	e := echo.New()
 
 	// create a new session (no auth)
+	// northsky: cache GET responses, coalesce concurrent hits, and fail over on 429/5xx
+	_, fallbackEnvSet := os.LookupEnv("ATP_FALLBACK_APPVIEW_HOST")
+	fallbackAppviewHost := appview.ResolveFallbackHost(
+		appviewHost,
+		cctx.String("fallback-appview-host"),
+		cctx.IsSet("fallback-appview-host") || fallbackEnvSet,
+	)
+	xrpcHTTPClient := cliutil.NewHttpClient()
+	xrpcHTTPClient.Transport = appview.NewTransport(appview.Options{
+		Base:         xrpcHTTPClient.Transport,
+		FallbackHost: fallbackAppviewHost,
+		CacheTTL:     cctx.Duration("appview-cache-ttl"),
+		OnFallback: func(reason string, target *url.URL) {
+			log.Warnf("appview request failed (%s); falling back to %s", reason, target.Host)
+		},
+	})
 	xrpcc := &xrpc.Client{
-		Client: cliutil.NewHttpClient(),
+		Client: xrpcHTTPClient,
 		Host:   appviewHost,
 	}
 

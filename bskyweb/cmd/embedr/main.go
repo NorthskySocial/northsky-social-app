@@ -5,6 +5,7 @@ import (
 
 	_ "github.com/joho/godotenv/autoload"
 
+	"github.com/bluesky-social/social-app/bskyweb/appview" // northsky: AppView cache and fallback
 	logging "github.com/ipfs/go-log"
 	"github.com/urfave/cli/v2"
 )
@@ -38,6 +39,21 @@ func run(args []string) {
 					Usage:   "method, hostname, and port of PDS instance",
 					Value:   "https://public.api.bsky.app",
 					EnvVars: []string{"ATP_APPVIEW_HOST"},
+				},
+				// northsky: harden oEmbed against AppView rate limits and outages
+				&cli.StringFlag{
+					Name:     "fallback-appview-host",
+					Usage:    "fallback AppView host on 429/5xx/network errors (defaults to https://public.api.bsky.app for non-local primaries; set to 'none' to disable)",
+					Required: false,
+					Value:    "",
+					EnvVars:  []string{"ATP_FALLBACK_APPVIEW_HOST"},
+				},
+				&cli.DurationFlag{
+					Name:     "appview-cache-ttl",
+					Usage:    "in-memory cache TTL for unauthenticated AppView GET responses (0 disables caching)",
+					Required: false,
+					Value:    appview.DefaultCacheTTL,
+					EnvVars:  []string{"ATP_APPVIEW_CACHE_TTL"},
 				},
 				&cli.StringFlag{
 					Name:     "http-address",

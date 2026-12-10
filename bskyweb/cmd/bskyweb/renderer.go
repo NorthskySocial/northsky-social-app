@@ -78,7 +78,10 @@ func (r *Renderer) SetDonationConfig(literal string) {
 
 func (r Renderer) Render(w io.Writer, name string, data any, c echo.Context) error {
 	// A new document load must revalidate both the app bundle and its gate snapshot.
-	c.Response().Header().Set(echo.HeaderCacheControl, "no-cache")
+	// northsky: keep Cache-Control when an embed handler sets explicit cache headers
+	if c.Response().Header().Get(echo.HeaderCacheControl) == "" {
+		c.Response().Header().Set(echo.HeaderCacheControl, "no-cache")
+	}
 	var ctx pongo2.Context
 
 	if data != nil {
