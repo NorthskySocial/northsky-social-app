@@ -14,6 +14,7 @@ import {setSignInNotice} from '../notice'
 export type PasswordRequiredAction =
   | 'changeEmail'
   | 'email2FA'
+  | 'changePassword'
   | 'appPasswords'
   | 'deleteAccount'
   | 'reactivateAccount'
@@ -33,6 +34,11 @@ function useCopy(action: PasswordRequiredAction): {
       return {
         title: l`Set up email 2FA on your account page`,
         body: l`You’re signed in without your password, so email two-factor authentication can only be changed on your hosting provider’s account page, or after signing in with your password.`,
+      }
+    case 'changePassword':
+      return {
+        title: l`Change your password on your account page`,
+        body: l`You’re signed in without sharing your email, so the app cannot send the code that changing your password needs. You can change it on your hosting provider’s account page, or after signing in with your password.`,
       }
     case 'appPasswords':
       return {
