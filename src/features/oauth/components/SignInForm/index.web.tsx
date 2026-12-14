@@ -200,6 +200,7 @@ function OAuthSignIn({
           accessibilityHint={l`Shows the username and password form`}
           color="secondary"
           size="large"
+          disabled={isProcessing}
           onPress={showPasswordForm}>
           <ButtonText>
             <Trans>Sign in with password</Trans>
@@ -212,6 +213,7 @@ function OAuthSignIn({
           color="secondary"
           variant="ghost"
           size="large"
+          disabled={isProcessing}
           onPress={onPressCreateAccount}>
           <ButtonText>
             <Trans>Create account</Trans>
@@ -222,6 +224,7 @@ function OAuthSignIn({
           color="secondary"
           variant="ghost"
           size="large"
+          disabled={isProcessing}
           onPress={onPressBack}>
           <ButtonText>
             <Trans>Back</Trans>
