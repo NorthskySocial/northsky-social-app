@@ -1,4 +1,4 @@
-import {beforeEach, describe, expect, it, jest} from '@jest/globals'
+import {afterEach, beforeEach, describe, expect, it, jest} from '@jest/globals'
 import {act, renderHook} from '@testing-library/react-native'
 
 import {com} from '#/lexicons'
@@ -13,16 +13,6 @@ import {
 } from './reportTestHarness'
 
 const mockCall = jest.fn()
-
-/*
- * The submit path logs instead of sending while `IS_DEV` is true, which it is
- * under jest. Mocking the module turns the real send on for this file alone,
- * so no test has to write to the `__DEV__` global.
- */
-jest.mock('#/env', () => ({
-  ...jest.requireActual<typeof import('#/env')>('#/env'),
-  IS_DEV: false,
-}))
 
 jest.mock('#/state/session', () => ({
   useAppviewClient: () => ({call: mockCall}),
@@ -42,8 +32,20 @@ async function submit(
   })
 }
 
+/*
+ * The submit path logs instead of sending while `__DEV__` is true, which it is
+ * under jest. Turn the real send on for this file, as upstream's own
+ * `action.test.tsx` does, so `action.ts` keeps upstream's check unchanged.
+ */
+const dev = __DEV__
+
 beforeEach(() => {
   jest.clearAllMocks()
+  ;(globalThis as unknown as {__DEV__: boolean}).__DEV__ = false
+})
+
+afterEach(() => {
+  ;(globalThis as unknown as {__DEV__: boolean}).__DEV__ = dev
 })
 
 describe('useSubmitReportMutation', () => {

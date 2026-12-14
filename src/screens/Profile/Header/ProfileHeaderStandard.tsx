@@ -20,7 +20,7 @@ import {
 } from '#/state/queries/profile'
 import {useRequireAuth, useSession} from '#/state/session'
 import {ProfileMenu} from '#/view/com/profile/ProfileMenu'
-import {atoms as a, platform} from '#/alf'
+import {atoms as a} from '#/alf'
 import {SubscribeProfileButton} from '#/components/activity-notifications/SubscribeProfileButton'
 import {Button, ButtonIcon, ButtonText} from '#/components/Button'
 import {DebugFieldDisplay} from '#/components/DebugFieldDisplay'
@@ -36,6 +36,7 @@ import * as Prompt from '#/components/Prompt'
 import {RichText} from '#/components/RichText'
 import * as Toast from '#/components/Toast'
 import {useAnalytics} from '#/analytics'
+import {useProfileWithGlobalCounts} from '#/brand/useProfileWithGlobalCounts' // northsky: global counts
 import {IS_IOS, IS_NATIVE} from '#/env'
 import {InviteFriendsDialog} from '#/features/inviteFriends'
 import {ListeningToProfileStatus} from '#/features/listeningTo'
@@ -67,6 +68,7 @@ let ProfileHeaderStandard = ({
 }: Props): React.ReactNode => {
   const profile =
     useProfileShadow<app.bsky.actor.defs.ProfileViewDetailed>(profileUnshadowed)
+  const profileWithGlobalCounts = useProfileWithGlobalCounts(profile) // northsky: known followers come from Bluesky
   const {currentAccount} = useSession()
   const {_} = useLingui()
   const moderation = useMemo(
@@ -140,7 +142,7 @@ let ProfileHeaderStandard = ({
               profile={profile}
               moderation={moderation}
             />
-            <ProfileHeaderHandle profile={profile} />
+            <ProfileHeaderHandle profile={profile} moderation={moderation} />
             <ListeningToProfileStatus did={profile.did} />
           </View>
           {!isPlaceholderProfile && !isBlockedUser && (
@@ -152,7 +154,7 @@ let ProfileHeaderStandard = ({
                     testID="profileHeaderDescription"
                     style={[a.text_md]}
                     numberOfLines={15}
-                    selectable={platform({android: false, default: true})}
+                    selectable
                     value={descriptionRT}
                     enableTags
                     authorHandle={profile.handle}
@@ -180,10 +182,12 @@ let ProfileHeaderStandard = ({
 
               {!isMe &&
                 !isBlockedUser &&
-                shouldShowKnownFollowers(profile.viewer?.knownFollowers) && (
+                shouldShowKnownFollowers(
+                  profileWithGlobalCounts.viewer?.knownFollowers,
+                ) && (
                   <View style={[a.flex_row, a.align_center, a.gap_sm]}>
                     <KnownFollowers
-                      profile={profile}
+                      profile={profileWithGlobalCounts}
                       moderationOpts={moderationOpts}
                     />
                   </View>

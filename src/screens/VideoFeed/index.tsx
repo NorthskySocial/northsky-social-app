@@ -20,9 +20,9 @@ import {
   useSafeAreaInsets,
 } from 'react-native-safe-area-context'
 import {useEvent, useEventListener} from 'expo'
-import {Image, type ImageStyle} from 'expo-image'
+import {type ImageStyle} from 'expo-image'
 import {LinearGradient} from 'expo-linear-gradient'
-import {createVideoPlayer, type VideoPlayer, VideoView} from 'expo-video'
+import {type VideoPlayer, VideoView} from 'expo-video'
 import {AtUri} from '@atproto/syntax'
 import {type ModerationDecision} from '@bsky/sdk/moderation'
 import {RichText as RichTextAPI} from '@bsky/sdk/richtext'
@@ -69,11 +69,6 @@ import {
   usePostShadow,
 } from '#/state/cache/post-shadow'
 import {useProfileShadow} from '#/state/cache/profile-shadow'
-import {
-  FeedFeedbackProvider,
-  useFeedFeedback,
-  useFeedFeedbackContext,
-} from '#/state/feed-feedback'
 import {useFeedInfo} from '#/state/queries/feed'
 import {usePostLikeMutationQueue} from '#/state/queries/post'
 import {
@@ -106,13 +101,26 @@ import {RichText} from '#/components/RichText'
 import {Text} from '#/components/Typography'
 import {useAnalytics} from '#/analytics'
 import {IS_ANDROID} from '#/env'
+import {
+  FeedFeedbackProvider,
+  FeedItemProvider,
+  useFeedFeedback,
+  useFeedFeedbackContext,
+  useFeedItemFeedback,
+} from '#/features/feedFeedback'
 import {usePostFeedQuery as useFollowingV2PostFeedQuery} from '#/features/followingV2/home/queries/postFeed'
+import {useMediaFallbackSession} from '#/features/mediaFallback/context'
+import {createFeedPlayer} from '#/features/mediaFallback/createFeedPlayer'
+// northsky: retry failed public media on pooled players and their placeholders.
+import {PostImage} from '#/features/mediaFallback/PostImage'
+import {type MediaFallbackSession} from '#/features/mediaFallback/session'
 import {app} from '#/lexicons'
 import * as bsky from '#/types/bsky'
 import {Scrubber, VIDEO_PLAYER_BOTTOM_INSET} from './components/Scrubber'
 
 function createThreeVideoPlayers(
-  sources?: [string, string, string],
+  sources: [string, string, string],
+  getMediaSession: () => MediaFallbackSession,
 ): [VideoPlayer, VideoPlayer, VideoPlayer] {
   // android is typically slower and can't keep up with a 0.1 interval
   const eventInterval = platform({
@@ -120,13 +128,13 @@ function createThreeVideoPlayers(
     android: 0.5,
     default: 0.2,
   })
-  const p1 = createVideoPlayer(sources?.[0] ?? '')
+  const p1 = createFeedPlayer(sources[0], getMediaSession)
   p1.loop = true
   p1.timeUpdateEventInterval = eventInterval
-  const p2 = createVideoPlayer(sources?.[1] ?? '')
+  const p2 = createFeedPlayer(sources[1], getMediaSession)
   p2.loop = true
   p2.timeUpdateEventInterval = eventInterval
-  const p3 = createVideoPlayer(sources?.[2] ?? '')
+  const p3 = createFeedPlayer(sources[2], getMediaSession)
   p3.loop = true
   p3.timeUpdateEventInterval = eventInterval
   return [p1, p2, p3]
@@ -192,6 +200,9 @@ type VideoItem = {
 }
 
 function Feed() {
+  const mediaSession = useMediaFallbackSession()
+  // Pooled players outlive account switches, so they read the live session.
+  const getMediaSession = useNonReactiveCallback(() => mediaSession)
   const {params} = useRoute<RouteProp<CommonNavigatorParams, 'VideoFeed'>>()
   const isFocused = useIsFocused()
   const {hasSession} = useSession()
@@ -209,7 +220,11 @@ function Feed() {
   }, [params])
   const feedUri = params.type === 'feedgen' ? params.uri : undefined
   const {data: feedInfo} = useFeedInfo(feedUri)
-  const feedFeedback = useFeedFeedback(feedInfo ?? undefined, hasSession)
+  const feedFeedback = useFeedFeedback(
+    feedInfo ?? undefined,
+    hasSession,
+    'feed',
+  )
   const feedParams =
     params.type === 'feedgen' && params.sourceInterstitial !== 'none'
       ? {feedCacheKey: params.sourceInterstitial}
@@ -344,7 +359,10 @@ function Feed() {
         if (prevVideo) args[(index + 2) % 3] = prevVideo
         if (currVideo) args[index % 3] = currVideo
         if (nextVideo) args[(index + 1) % 3] = nextVideo
-        const [player1, player2, player3] = createThreeVideoPlayers(args)
+        const [player1, player2, player3] = createThreeVideoPlayers(
+          args,
+          getMediaSession,
+        )
 
         setPlayers([player1, player2, player3])
 
@@ -360,13 +378,13 @@ function Feed() {
         const nextPlayer = [player1, player2, player3][(index + 1) % 3]
 
         if (prevVideo && prevVideo !== prevPlayerCurrentSource?.source) {
-          prevPlayer.replace(prevVideo)
+          prevPlayer.replace(mediaSession.preferredUrl(prevVideo))
         }
         prevPlayer.pause()
 
         if (currVideo) {
           if (currVideo !== currPlayerCurrentSource?.source) {
-            currPlayer.replace(currVideo)
+            currPlayer.replace(mediaSession.preferredUrl(currVideo))
           }
           if (
             currVideoModeration &&
@@ -380,7 +398,7 @@ function Feed() {
         }
 
         if (nextVideo && nextVideo !== nextPlayerCurrentSource?.source) {
-          nextPlayer.replace(nextVideo)
+          nextPlayer.replace(mediaSession.preferredUrl(nextVideo))
         }
         nextPlayer.pause()
       }
@@ -411,7 +429,7 @@ function Feed() {
         setCurrentSources(updatedSources)
       }
     },
-    [videos, currentSources, players],
+    [videos, currentSources, players, mediaSession],
   )
 
   const updateVideoStateInitially = useNonReactiveCallback(() => {
@@ -606,8 +624,6 @@ let VideoItem = ({
               active={active}
               scrollGesture={scrollGesture}
               moderation={moderation}
-              feedContext={feedContext}
-              reqId={reqId}
             />
           )}
         </>
@@ -617,7 +633,16 @@ let VideoItem = ({
 
   return (
     <ReportDialogMetadataContext.Provider key={post.uri}>
-      {content}
+      <FeedItemProvider
+        value={{
+          uri: post.uri,
+          authorDid: post.author.did,
+          feedContext,
+          reqId,
+          via: undefined,
+        }}>
+        {content}
+      </FeedItemProvider>
     </ReportDialogMetadataContext.Provider>
   )
 }
@@ -904,8 +929,6 @@ function Overlay({
   active,
   scrollGesture,
   moderation,
-  feedContext,
-  reqId,
 }: {
   player?: VideoPlayer
   post: Shadow<app.bsky.feed.defs.PostView>
@@ -913,8 +936,6 @@ function Overlay({
   active: boolean
   scrollGesture: NativeGesture
   moderation: ModerationDecision
-  feedContext: string | undefined
-  reqId: string | undefined
 }) {
   const {t: l} = useLingui()
   const t = useTheme()
@@ -979,14 +1000,7 @@ function Overlay({
       <Hider.Content>
         <View style={[a.absolute, a.inset_0, a.z_20]}>
           <View style={[a.flex_1]}>
-            {player && (
-              <PlayPauseTapArea
-                player={player}
-                post={post}
-                feedContext={feedContext}
-                reqId={reqId}
-              />
-            )}
+            {player && <PlayPauseTapArea player={player} post={post} />}
           </View>
 
           <LinearGradient
@@ -1075,7 +1089,6 @@ function Overlay({
                     richText={richText}
                     post={post}
                     record={record}
-                    feedContext={feedContext}
                     logContext="FeedItem"
                     forceGoogleTranslate={true}
                     onPressReply={() =>
@@ -1203,9 +1216,9 @@ function VideoItemPlaceholder({
     contentFit = 'cover' as const
   }
   return src ? (
-    <Image
+    <PostImage
       accessibilityIgnoresInvertColors
-      source={{uri: src}}
+      uri={src}
       style={[
         a.absolute,
         blur
@@ -1227,13 +1240,9 @@ function VideoItemPlaceholder({
 function PlayPauseTapArea({
   player,
   post,
-  feedContext,
-  reqId,
 }: {
   player: VideoPlayer
   post: Shadow<app.bsky.feed.defs.PostView>
-  feedContext: string | undefined
-  reqId: string | undefined
 }) {
   const {t: l} = useLingui()
   const doubleTapRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -1245,7 +1254,7 @@ function PlayPauseTapArea({
     undefined,
     'ImmersiveVideo',
   )
-  const {sendInteraction} = useFeedFeedbackContext()
+  const feedItem = useFeedItemFeedback()
   const {isPlaying} = useEvent(player, 'playingChange', {
     isPlaying: player.playing,
   })
@@ -1279,12 +1288,7 @@ function PlayPauseTapArea({
       doubleTapRef.current = null
       haptics.tap()
       void queueLike()
-      sendInteraction({
-        item: post.uri,
-        event: 'app.bsky.feed.defs#interactionLike',
-        feedContext,
-        reqId,
-      })
+      feedItem.send('app.bsky.feed.defs#interactionLike')
     } else {
       doubleTapRef.current = setTimeout(togglePlayPause, 200)
     }

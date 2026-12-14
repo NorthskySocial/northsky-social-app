@@ -1,6 +1,5 @@
 import {useCallback, useEffect, useRef, useState} from 'react'
 import {Pressable, ScrollView, StyleSheet, View} from 'react-native'
-import {Image} from 'expo-image'
 import {Trans, useLingui} from '@lingui/react/macro'
 import * as FocusGuards from '@radix-ui/react-focus-guards'
 import * as FocusScope from '@radix-ui/react-focus-scope'
@@ -33,6 +32,8 @@ import {Loader} from '#/components/Loader'
 import * as Menu from '#/components/Menu'
 import * as Toast from '#/components/Toast'
 import {Text} from '#/components/Typography'
+// northsky: retry public post media on its alternate CDN.
+import {PostImage} from '#/features/mediaFallback/PostImage'
 
 export function Lightbox() {
   const {activeLightbox} = useLightbox()
@@ -107,6 +108,8 @@ function LightboxGallery({
   const [index, setIndex] = useState(initialIndex)
   const [hasAnyLoaded, setAnyHasLoaded] = useState(false)
   const [isAltExpanded, setAltExpanded] = useState(false)
+  // northsky: the URI each image actually loaded from, which may be an alternate.
+  const [loadedUris, setLoadedUris] = useState<Record<number, string>>({})
 
   const {gtPhone} = useBreakpoints()
 
@@ -187,6 +190,7 @@ function LightboxGallery({
           type={img.type}
           hasAnyLoaded={hasAnyLoaded}
           onLoad={() => setAnyHasLoaded(true)}
+          onLoadUri={uri => setLoadedUris(prev => ({...prev, [index]: uri}))}
         />
         {canGoLeft && (
           <Button
@@ -317,7 +321,9 @@ function LightboxGallery({
             <Menu.Item
               label={l`Download image`}
               onPress={() => {
-                saveImageToMediaLibrary({uri: img.uri}).then(
+                saveImageToMediaLibrary({
+                  uri: loadedUris[index] ?? img.uri,
+                }).then(
                   () => {
                     Toast.show(l`Image saved`)
                   },
@@ -357,12 +363,14 @@ function LightboxGalleryItem({
   alt,
   type,
   onLoad,
+  onLoadUri,
   hasAnyLoaded,
 }: {
   source: string
   alt: string | undefined
   type: ImageSource['type']
   onLoad: () => void
+  onLoadUri: (uri: string) => void
   hasAnyLoaded: boolean
 }) {
   const {reduceMotionEnabled} = useA11y()
@@ -413,11 +421,12 @@ function LightboxGalleryItem({
       break
     case 'image':
       image = (
-        <Image
-          source={{uri: source}}
+        <PostImage
+          uri={source}
           alt={alt}
           style={[a.w_full, a.h_full, zoomInWhenReady]}
           onLoad={handleLoad}
+          onLoadUri={onLoadUri}
           contentFit="contain"
           accessibilityIgnoresInvertColors
         />

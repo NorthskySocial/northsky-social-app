@@ -10,7 +10,8 @@ const path =
 
 export const Attie_Filled_Corner0_Rounded = forwardRef<Svg, Props>(
   function Attie_Filled_Corner0_Rounded(props, ref) {
-    const {fill, size, style, gradient, ...rest} = useCommonSVGProps(props)
+    const {fill, width, height, style, gradient, ...rest} =
+      useCommonSVGProps(props)
 
     return (
       <Svg
@@ -18,8 +19,8 @@ export const Attie_Filled_Corner0_Rounded = forwardRef<Svg, Props>(
         {...rest}
         ref={ref}
         viewBox="0 0 24 24"
-        width={size}
-        height={size}
+        width={width}
+        height={height}
         style={[style]}>
         {gradient}
         <Path fill={fill} fillRule="evenodd" clipRule="evenodd" d={path} />

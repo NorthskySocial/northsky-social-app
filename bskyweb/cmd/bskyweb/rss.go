@@ -133,5 +133,7 @@ func (srv *Server) WebProfileRSS(c echo.Context) error {
 		Title:       title,
 		Item:        posts,
 	}
+	// northsky: cache populated public profile RSS feeds
+	c.Response().Header().Set(echo.HeaderCacheControl, embedCacheControl)
 	return c.XML(http.StatusOK, feed)
 }

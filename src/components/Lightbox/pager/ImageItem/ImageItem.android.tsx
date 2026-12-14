@@ -20,8 +20,9 @@ import Animated, {
   withSpring,
 } from 'react-native-reanimated'
 import {scheduleOnRN} from 'react-native-worklets'
-import {Image} from 'expo-image'
 
+// northsky: retry public post media on its alternate CDN.
+import {PostImage} from '#/features/mediaFallback/PostImage'
 import {
   type Dimensions as ImageDimensions,
   type ImageSource,
@@ -407,9 +408,9 @@ const ImageItem = ({
           )}
           <Animated.View style={imageCropStyle}>
             <Animated.View style={imageStyle}>
-              <Image
+              <PostImage
                 contentFit="contain"
-                source={{uri: imageSrc.uri}}
+                uri={imageSrc.uri}
                 placeholderContentFit="contain"
                 placeholder={{uri: imageSrc.thumbUri}}
                 accessibilityLabel={imageSrc.alt}
@@ -424,7 +425,10 @@ const ImageItem = ({
                 style={{flex: 1, borderRadius}}
                 accessibilityHint=""
                 accessibilityIgnoresInvertColors
-                cachePolicy="memory"
+                // zooming doesn't change the size expo-image downscales to
+                allowDownscaling={!isScaled}
+                // the zoomed load re-reads the file from disk instead of downloading again
+                cachePolicy="memory-disk"
               />
             </Animated.View>
           </Animated.View>

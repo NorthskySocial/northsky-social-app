@@ -30,6 +30,14 @@ const PAGE_SIZE = 100
 const MAX_PAGES = 500
 // `app.bsky.actor.getProfiles` accepts 25 actors per call.
 const PROFILE_BATCH_SIZE = 25
+/*
+ * Every request reaches the appview from the PDS that proxies it, so the
+ * appview sees one client. Space the requests so one transfer cannot burst.
+ */
+export const REQUEST_SPACING_MS = 150
+const RATE_LIMIT_MAX_RETRIES = 5
+const RATE_LIMIT_BASE_DELAY_MS = 2_000
+const MAX_RETRY_DELAY_MS = 60_000
 
 type TransferItem = {
   key: string
@@ -379,12 +387,17 @@ export async function runAppViewTransfer({
   signal,
   onProgress,
   onCollectionError,
+  requestSpacingMs = REQUEST_SPACING_MS,
 }: {
   client: Client
   initialCheckpoint: AppViewTransferCheckpoint
   signal: AbortSignal
   onProgress: (checkpoint: AppViewTransferCheckpoint) => void
   onCollectionError?: (id: AppViewTransferCollectionId, error: unknown) => void
+  /**
+   * The wait between consecutive requests. Tests lower it to keep runs fast.
+   */
+  requestSpacingMs?: number
 }): Promise<AppViewTransferCheckpoint> {
   let checkpoint = initialCheckpoint
 
@@ -443,6 +456,7 @@ export async function runAppViewTransfer({
       const sourceRead = await readAllItems({
         adapter,
         target: makeTarget(client, checkpoint.source, signal),
+        requestSpacingMs,
       })
       const sourceItems = sourceRead.items
       updateCollection(id, {
@@ -456,6 +470,7 @@ export async function runAppViewTransfer({
         await readAllItems({
           adapter,
           target: makeTarget(client, checkpoint.destination, signal),
+          requestSpacingMs,
         })
       ).items
       const progressAfterCount =
@@ -494,6 +509,7 @@ export async function runAppViewTransfer({
         target: makeTarget(client, checkpoint.destination, signal),
         destinationItems,
         hiddenKeys,
+        requestSpacingMs,
         onPrepared(pendingCount) {
           updateCollection(id, {
             processedCount: sourceItems.size - pendingCount,
@@ -589,7 +605,11 @@ function makeTarget(
  * the items that did not arrive, and keeps the first error. One deactivated
  * account must not block the rest of a mute import, and no retry brings that
  * account back. A collection that sets `stopOnRetryableFailure` stops early
- * only for an error that a later run can clear. An abort stops the pass now.
+ * only for an error that a later run can clear. A rate limit stops the write
+ * pass whichever collection it is, not only those that set
+ * `stopOnRetryableFailure`: the appview that refused one item for rate
+ * reasons refuses the rest too, so a resume writes the remainder. An abort stops the
+ * pass now.
  */
 async function writeMissingItems({
   adapter,
@@ -597,6 +617,7 @@ async function writeMissingItems({
   target,
   destinationItems,
   hiddenKeys,
+  requestSpacingMs,
   onPrepared,
   onWritten,
 }: {
@@ -605,6 +626,7 @@ async function writeMissingItems({
   target: RequestTarget
   destinationItems: Map<string, TransferItem>
   hiddenKeys: Set<string>
+  requestSpacingMs: number
   onPrepared: (pendingCount: number) => void
   onWritten: () => void
 }): Promise<{failedCount: number; firstError?: unknown}> {
@@ -645,9 +667,20 @@ async function writeMissingItems({
       } catch (error) {
         if (target.opts.signal.aborted) throw error
         firstError ??= error
-        if (adapter.stopOnRetryableFailure && isRetryableError(error)) {
+        /*
+         * A 429 that outlasts its retries is about the whole pass, not this
+         * item. Every further write would be refused too, so stop and let a
+         * resume write the rest.
+         */
+        if (
+          statusOf(error) === 429 ||
+          (adapter.stopOnRetryableFailure && isRetryableError(error))
+        ) {
           stopped = true
         }
+      }
+      if (!stopped && nextIndex < pending.length) {
+        await sleep(requestSpacingMs, target.opts.signal)
       }
     }
   }
@@ -664,9 +697,11 @@ async function writeMissingItems({
 async function readAllItems({
   adapter,
   target,
+  requestSpacingMs,
 }: {
   adapter: CollectionAdapter
   target: RequestTarget
+  requestSpacingMs: number
 }): Promise<{items: Map<string, TransferItem>; skipped: number}> {
   const items = new Map<string, TransferItem>()
   const seenCursors = new Set<string>()
@@ -695,6 +730,8 @@ async function readAllItems({
     }
     seenCursors.add(page.cursor)
     cursor = page.cursor
+
+    await sleep(requestSpacingMs, target.opts.signal)
   }
 }
 
@@ -729,7 +766,7 @@ function statusOf(error: unknown): number | undefined {
 }
 
 function maxRetries(error: unknown): number {
-  return statusOf(error) === 429 ? 4 : 2
+  return statusOf(error) === 429 ? RATE_LIMIT_MAX_RETRIES : 2
 }
 
 /**
@@ -756,21 +793,32 @@ function getRetryAfter(error: unknown): string | undefined {
     : undefined
 }
 
-function retryDelay(error: unknown, attempt: number): number {
+/**
+ * A 429 without a `retry-after` waits 2s, 4s, 8s, 16s, 32s, plus jitter. A
+ * `retry-after` header still wins when present.
+ */
+export function retryDelay(error: unknown, attempt: number): number {
   if (isXrpcError(error)) {
     const retryAfter = getRetryAfter(error)
     if (retryAfter) {
       const seconds = Number(retryAfter)
       if (Number.isFinite(seconds)) {
-        return Math.min(60_000, Math.max(0, seconds * 1000))
+        return Math.min(MAX_RETRY_DELAY_MS, Math.max(0, seconds * 1000))
       }
       const dateDelay = new Date(retryAfter).getTime() - Date.now()
       if (Number.isFinite(dateDelay)) {
-        return Math.min(60_000, Math.max(0, dateDelay))
+        return Math.min(MAX_RETRY_DELAY_MS, Math.max(0, dateDelay))
       }
     }
   }
-  return 500 * 2 ** attempt + Math.floor(Math.random() * 250)
+  const jitter = Math.floor(Math.random() * 250)
+  if (statusOf(error) === 429) {
+    return (
+      Math.min(MAX_RETRY_DELAY_MS, RATE_LIMIT_BASE_DELAY_MS * 2 ** attempt) +
+      jitter
+    )
+  }
+  return 500 * 2 ** attempt + jitter
 }
 
 function sleep(ms: number, signal: AbortSignal): Promise<void> {

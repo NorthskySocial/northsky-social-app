@@ -6,7 +6,6 @@ import {useMutation} from '@tanstack/react-query'
 
 import {logger} from '#/logger'
 import {useAppviewClient} from '#/state/session'
-import {IS_DEV} from '#/env'
 /*
  * northsky: imported from the modules, not the feature barrel. The barrel also
  * exports the picker component, which would pull ALF and the native modules
@@ -109,7 +108,13 @@ export function useSubmitReportMutation() {
         case 'list':
         case 'feed':
         case 'starterPack':
-        case 'profileLink': {
+        case 'profileLink':
+        case 'article':
+        case 'photo':
+        case 'publication':
+        case 'gallery':
+        case 'livestream':
+        case 'record': {
           report = {
             reasonType,
             reason, // northsky:
@@ -172,8 +177,7 @@ export function useSubmitReportMutation() {
         }
       }
 
-      // northsky: read the flag from `#/env` so a test can mock the module
-      if (IS_DEV) {
+      if (__DEV__) {
         logger.info('Submitting report (dry run)', {
           labeler: {
             handle: labeler.creator.handle,

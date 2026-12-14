@@ -34,8 +34,14 @@ import {
   useReportDialogControl,
 } from '#/components/moderation/ReportDialog'
 import * as Prompt from '#/components/Prompt'
+import {
+  ShareSheet,
+  useShareSheetEnabled,
+} from '#/components/ShareDialog/ShareSheet'
 import * as Toast from '#/components/Toast'
 import {useAnalytics} from '#/analytics'
+// northsky: name the app the user is in, not Bluesky
+import {BRAND} from '#/brand'
 import {IS_WEB} from '#/env'
 import {app} from '#/lexicons'
 
@@ -53,6 +59,8 @@ export function MoreOptionsMenu({
   const deleteListPromptControl = useDialogControl()
   const reportDialogControl = useReportDialogControl()
   const optOutDialogControl = useDialogControl()
+  const shareSheetControl = useDialogControl()
+  const shareSheetEnabled = useShareSheetEnabled()
   const navigation = useNavigation<NavigationProp>()
 
   const {mutateAsync: removeSavedFeed} = useRemoveFeedMutation()
@@ -93,10 +101,16 @@ export function MoreOptionsMenu({
       },
     })
 
+  const shareLink = toShareUrl(
+    `/profile/${list.creator.did}/lists/${new AtUri(list.uri).rkey}`,
+  )
+
   const onPressShare = () => {
-    const {rkey} = new AtUri(list.uri)
-    const url = toShareUrl(`/profile/${list.creator.did}/lists/${rkey}`)
-    void shareUrl(url)
+    if (shareSheetEnabled) {
+      shareSheetControl.open()
+    } else {
+      void shareUrl(shareLink)
+    }
   }
 
   const onRemoveFromSavedFeeds = async () => {
@@ -369,6 +383,22 @@ export function MoreOptionsMenu({
           $type: 'app.bsky.graph.defs#listView',
         }}
       />
+      {shareSheetEnabled && (
+        <ShareSheet
+          control={shareSheetControl}
+          subject={{
+            type: 'list',
+            uri: list.uri,
+            authorDid: list.creator.did,
+            url: shareLink,
+            title: l({
+              message: `“${list.name}” list by @${list.creator.handle} on ${BRAND.appName}`,
+              comment:
+                'Prefilled subject line when sharing a list to email or Reddit',
+            }),
+          }}
+        />
+      )}
     </>
   )
 }

@@ -110,6 +110,11 @@ These marks belong to other companies and appear in the interface to identify th
 We neither grant nor withhold permission, because it is not ours to give.
 
 - `assets/icons/community/` - Leaflet, Offprint, pckt, Standard.site, and Germ Network
+- `assets/icons/community/` share sheet apps - Discord, Meta Platforms (`Facebook.svg`,
+  `Messenger.svg`, `Threads.svg`, `WhatsApp.svg`), LY Corporation (`Line.svg`), Reddit,
+  Signal Technology Foundation, Snap Inc., Telegram, and X Corp.
+- Inline vector path data in `src/components/ShareDialog/icons.tsx` - the Messages bubble
+  (Apple Inc.), the Snapchat ghost (Snap Inc.), and the Gmail logo (Google LLC)
 - Inline vector path data in `src/components/icons/Logo.tsx`, which is still imported by two
   screens, and in the verification badges `src/components/icons/Verified.tsx`,
   `src/components/icons/VerifiedCheck.tsx`, and `src/components/icons/VerifierCheck.tsx`

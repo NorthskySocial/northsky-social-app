@@ -20,6 +20,7 @@ import {Button, ButtonIcon} from '#/components/Button'
 import {ArrowOutOfBoxModified_Stroke2_Corner2_Rounded as Share} from '#/components/icons/ArrowOutOfBox'
 import * as Layout from '#/components/Layout'
 import {ListFooter, ListMaybePlaceholder} from '#/components/Lists'
+import {BRAND} from '#/brand/config'
 import {type app} from '#/lexicons'
 
 const renderItem = ({
@@ -43,7 +44,8 @@ export default function TopicScreen({
   }, [topic])
 
   const onShare = useCallback(() => {
-    const url = new URL('https://bsky.app')
+    // northsky: share links stay on the branded web host
+    const url = new URL(BRAND.baseUrl)
     url.pathname = `/topic/${topic}`
     void shareUrl(url.toString())
   }, [topic])

@@ -2,25 +2,23 @@ import {createElement} from 'react'
 import {moderatePost} from '@bsky/sdk/moderation'
 import {act, create, type ReactTestRenderer} from 'react-test-renderer'
 
-import {useSlingshotRecordQuery} from '#/state/queries/slingshot'
-import {InlineImages} from '#/screens/Notifications/components/NotificationItem/Item/media'
 import {
   PostBody,
-  QuoteCard,
+  RecordCard,
   ReplyContext,
 } from '#/screens/Notifications/components/NotificationItem/Item/post'
-import {ContentHider} from '#/components/moderation/ContentHider'
-import {Embed, PostEmbedViewContext} from '#/components/Post/Embed'
+import {Embed} from '#/components/Post/Embed'
 import {RichText} from '#/components/RichText'
+import {
+  _resetCustomRecords,
+  registerCustomRecord,
+} from '#/features/customRecords/registry'
 import {type app} from '#/lexicons'
 
 jest.mock('@bsky/sdk/moderation', () => ({
   moderatePost: jest.fn(() => ({
     ui: (context: string) => ({context, blur: context === 'contentList'}),
   })),
-}))
-jest.mock('#/state/queries/slingshot', () => ({
-  useSlingshotRecordQuery: jest.fn(),
 }))
 jest.mock('#/state/preferences/moderation-opts', () => ({
   useModerationOpts: () => ({}),
@@ -30,6 +28,8 @@ jest.mock('#/state/cache/post-shadow', () => ({}))
 jest.mock('#/lib/hooks/useOpenComposer', () => ({}))
 jest.mock('#/alf', () => ({
   atoms: {},
+  tokens: {space: {xs: 4, sm: 8}},
+  web: () => undefined,
   useTheme: () => ({
     atoms: {text: {color: 'normal'}, text_contrast_medium: {color: 'muted'}},
   }),
@@ -68,7 +68,6 @@ jest.mock('#/components/moderation/PostAlerts', () => ({
 }))
 jest.mock('#/components/Post/Embed', () => ({
   Embed: () => null,
-  PostEmbedViewContext: {Feed: 'feed'},
 }))
 jest.mock('#/components/Post/ShowMoreTextButton', () => ({
   ShowMoreTextButton: () => null,
@@ -134,11 +133,7 @@ function render(element: React.ReactElement) {
 
 beforeEach(() => {
   jest.clearAllMocks()
-  jest
-    .mocked(useSlingshotRecordQuery)
-    .mockReturnValue({data: view, isLoading: false} as ReturnType<
-      typeof useSlingshotRecordQuery
-    >)
+  _resetCustomRecords()
 })
 afterEach(() => {
   act(() => rendered.unmount())
@@ -151,20 +146,12 @@ test('notification bodies pass unmodified embeds and moderation to the shared ro
     embed: post.embed,
     post,
     moderation: jest.mocked(moderatePost).mock.results[0].value,
-    viewContext: PostEmbedViewContext.Feed,
   })
 })
 
 test.each([
   ['body', () => createElement(PostBody, {post})],
   ['reply', () => createElement(ReplyContext, {parent: {type: 'post', post}})],
-  [
-    'quote',
-    () =>
-      createElement(QuoteCard, {
-        embed: {$type: 'app.bsky.embed.record#view', record: view},
-      }),
-  ],
 ] as const)('%s text retains formatting', (_name, element) => {
   jest.mocked(moderatePost).mockReturnValueOnce({
     ui: () => ({blur: false}),
@@ -176,54 +163,46 @@ test.each([
   })
 })
 
+/*
+ * Quote recovery from Slingshot lives in the shared `Embed`, so record cards
+ * must hand every quote to it, including ones the appview could not find.
+ */
 test.each([
-  {
-    $type: 'app.bsky.embed.record#viewBlocked',
-    uri: view.uri,
-    blocked: true,
-    author: {did: view.author.did},
-  },
-  {$type: 'app.bsky.embed.record#viewDetached', uri: view.uri, detached: true},
-] as const)('does not recover blocked or detached quotes (%#)', record => {
-  render(
-    createElement(QuoteCard, {
+  ['found', view],
+  [
+    'not found',
+    {
+      $type: 'app.bsky.embed.record#viewNotFound',
+      uri: view.uri,
+      notFound: true,
+    },
+  ],
+] as const)('%s quotes route through the shared embed', (_name, record) => {
+  const root = render(
+    createElement(RecordCard, {
       embed: {$type: 'app.bsky.embed.record#view', record},
     }),
   )
-  expect(useSlingshotRecordQuery).not.toHaveBeenCalled()
+  expect(root.findByType(Embed).props.embed).toMatchObject({
+    $type: 'app.bsky.embed.record#view',
+    record,
+  })
 })
 
-test('recovered quotes render compact text with moderation and muted styling', () => {
-  const root = render(
-    createElement(QuoteCard, {
-      embed: {
-        $type: 'app.bsky.embed.record#view',
-        record: {
-          $type: 'app.bsky.embed.record#viewNotFound',
-          uri: view.uri,
-          notFound: true,
-        },
-      },
-      numberOfLines: 1,
-      isMuted: true,
-    }),
-  )
-  expect(useSlingshotRecordQuery).toHaveBeenCalledWith({
-    atUri: view.uri,
-    enabled: true,
+describe('custom record embeds', () => {
+  const custom = {
+    ...post,
+    embed: {$type: 'com.example.widget#view'},
+  } as unknown as app.bsky.feed.defs.PostView
+
+  test('render through the shared embed when a renderer claims them', () => {
+    registerCustomRecord('com.example.widget#view', () => null)
+    const root = render(createElement(PostBody, {post: custom}))
+    expect(root.findByType(Embed).props.embed).toBe(custom.embed)
   })
-  expect(root.findByType(RichText).props).toMatchObject({
-    numberOfLines: 1,
-    style: expect.arrayContaining([{color: 'muted'}]),
-    enableCode: true,
-    enableEmphasis: true,
+
+  test('take no space when no renderer claims them', () => {
+    const root = render(createElement(PostBody, {post: custom}))
+    expect(root.findAllByType(Embed)).toHaveLength(0)
   })
-  expect(moderatePost).toHaveBeenCalledWith(
-    expect.objectContaining({labels: view.labels, record: view.value}),
-    {},
-  )
-  expect(root.findByType(ContentHider).props).toMatchObject({
-    modui: {context: 'contentList', blur: true},
-  })
-  expect(root.findAllByType(InlineImages)).toHaveLength(0)
 })

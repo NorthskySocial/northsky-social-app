@@ -88,3 +88,15 @@ export function getHostModServiceProxy(
   const {modServiceDid} = getHostModerationInfo(serviceUrl)
   return `${modServiceDid}#atproto_labeler`
 }
+
+/**
+ * Whether the Moderation Inbox (`tools.ozone.inbox`) is offered.
+ *
+ * Upstream made the inbox permanent, but it reads reports and account notices
+ * from the moderation service in `MOD_PROXY_SERVICE`, which defaults to
+ * Bluesky's. Northsky's own moderation would not appear in it, so it stays off
+ * until it can target the service that actually moderates the account. While
+ * false, no inbox query runs, so no unread badge can show, and every inbox
+ * route renders as not found.
+ */
+export const MODERATION_INBOX_ENABLED = false

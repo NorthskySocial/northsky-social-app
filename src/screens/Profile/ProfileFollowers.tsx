@@ -9,15 +9,18 @@ import {useProfileQuery} from '#/state/queries/profile'
 import {useResolveDidQuery} from '#/state/queries/resolve-uri'
 import {ProfileFollowers as ProfileFollowersComponent} from '#/view/com/profile/ProfileFollowers'
 import * as Layout from '#/components/Layout'
+import {useProfileWithGlobalCounts} from '#/brand/useProfileWithGlobalCounts' // northsky: global counts
 
 type Props = NativeStackScreenProps<CommonNavigatorParams, 'ProfileFollowers'>
 export const ProfileFollowersScreen = ({route}: Props) => {
   const {name} = route.params
 
   const {data: resolvedDid} = useResolveDidQuery(name)
-  const {data: profile} = useProfileQuery({
+  const {data: routedProfile} = useProfileQuery({
     did: resolvedDid,
   })
+  // northsky: show the same global count as the profile screen
+  const profile = useProfileWithGlobalCounts(routedProfile)
 
   return (
     <Layout.Screen testID="profileFollowersScreen">

@@ -1,6 +1,5 @@
 import {useMemo} from 'react'
 import {type StyleProp, View, type ViewStyle} from 'react-native'
-import {Image} from 'expo-image'
 import {msg} from '@lingui/core/macro'
 import {useLingui} from '@lingui/react'
 
@@ -19,6 +18,9 @@ import {Earth_Stroke2_Corner0_Rounded as Globe} from '#/components/icons/Globe'
 import {Link} from '#/components/Link'
 import {Text} from '#/components/Typography'
 import {IS_NATIVE} from '#/env'
+import {AnimatedImageEmbed} from '#/features/customEmbeds/AnimatedImageEmbed' // northsky: standalone GIF presentation
+// northsky: retry public preview images on load failure.
+import {PostImage} from '#/features/mediaFallback/PostImage'
 import {type app} from '#/lexicons'
 import {ExternalGif} from './ExternalGif'
 import {ExternalPlayer} from './ExternalPlayer'
@@ -67,6 +69,17 @@ export const ExternalEmbed = ({
       }
     : undefined
 
+  // northsky: animated image providers share the standalone GIF player.
+  if (embedPlayerParams?.type === 'animated_image_gif') {
+    return (
+      <AnimatedImageEmbed
+        link={link}
+        params={embedPlayerParams}
+        style={style}
+      />
+    )
+  }
+
   if (
     embedPlayerParams?.source === 'tenor' ||
     embedPlayerParams?.source === 'klipy'
@@ -110,9 +123,9 @@ export const ExternalEmbed = ({
               : t.atoms.border_contrast_low,
           ]}>
           {imageUri && !embedPlayerParams ? (
-            <Image
+            <PostImage
               style={[a.aspect_card]}
-              source={{uri: imageUri}}
+              uri={imageUri}
               accessibilityIgnoresInvertColors
               loading="lazy"
               useAppleWebpCodec

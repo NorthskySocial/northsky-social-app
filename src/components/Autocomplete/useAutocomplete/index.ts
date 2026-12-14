@@ -5,6 +5,8 @@ import {keepPreviousData, useQuery} from '@tanstack/react-query'
 import {isJustAMute, moduiContainsHideableOffense} from '#/lib/moderation'
 // northsky: typeahead routing
 import {searchActorsTypeaheadVia} from '#/lib/typeahead/client'
+// northsky: typeahead debounce
+import {waitForTypingPause} from '#/lib/typeahead/debounce'
 import {useModerationOpts} from '#/state/preferences/moderation-opts'
 import {STALE} from '#/state/queries'
 import {DEFAULT_LOGGED_OUT_PREFERENCES} from '#/state/queries/preferences'
@@ -49,13 +51,16 @@ export function useAutocomplete({
         appview: appview.did,
       },
     ],
-    async queryFn() {
+    async queryFn({signal}) {
       if (type === 'profile') {
         // TODO return recents
         if (!q) return []
 
         // Going from "foo" to "foo." should not clear matches.
         q = q.toLowerCase().trim().replace(/\.$/, '')
+
+        // northsky: wait for typing to pause; each lookup costs appview requests
+        await waitForTypingPause(signal)
 
         // northsky: appviews without typeahead use the brand service
         const actors = await searchActorsTypeaheadVia(appview, client, {

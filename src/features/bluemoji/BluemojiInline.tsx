@@ -1,7 +1,7 @@
 import {Image} from 'expo-image'
 
 import {useA11y} from '#/state/a11y'
-import {useAutoplayDisabled} from '#/state/preferences'
+import {useAutoplayDisabled} from '#/state/preferences/autoplay'
 import {web} from '#/alf'
 import {useAdultEmojiVisible} from './adultPref'
 import {bluemojiImageUrl, pickInlineCid} from './api'

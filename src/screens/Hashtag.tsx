@@ -27,6 +27,7 @@ import {InlineLinkText} from '#/components/Link'
 import {ListFooter, ListMaybePlaceholder} from '#/components/Lists'
 import {SearchError} from '#/components/SearchError'
 import {Text} from '#/components/Typography'
+import {BRAND} from '#/brand/config'
 import {type app} from '#/lexicons'
 
 const renderItem = ({
@@ -68,7 +69,8 @@ export default function HashtagScreen({
   }, [author])
 
   const onShare = useCallback(() => {
-    const url = new URL('https://bsky.app')
+    // northsky: share links stay on the branded web host
+    const url = new URL(BRAND.baseUrl)
     url.pathname = `/hashtag/${decodeURIComponent(tag)}`
     if (author) {
       url.searchParams.set('author', author)

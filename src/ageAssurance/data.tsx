@@ -17,7 +17,11 @@ import {
 import {fetchActorDeclarationRecord} from '#/state/queries/messages/actor-declaration'
 import {useAppviewClient, usePdsClient, useSession} from '#/state/session'
 import {getPublicAppviewClient} from '#/state/session/clients'
-import {DEVICE_SIGNALS_SUPPORTED} from '#/ageAssurance/const'
+// northsky: keep server age-assurance calls behind the fork's feature flag
+import {
+  AGE_ASSURANCE_ENABLED,
+  DEVICE_SIGNALS_SUPPORTED,
+} from '#/ageAssurance/const'
 import * as debug from '#/ageAssurance/debug'
 import {logger} from '#/ageAssurance/logger'
 import {
@@ -97,6 +101,8 @@ export function setBirthdateForDid({
 
 export const configQueryKey = ['config']
 export async function getConfig() {
+  // northsky: disabled by default because Northsky does not operate this endpoint
+  if (!AGE_ASSURANCE_ENABLED) return undefined
   if (debug.enabled) return debug.resolve(debug.config)
   /*
    * An unauthenticated read against the public appview: the config is fetched
@@ -113,6 +119,11 @@ export function getConfigFromCache():
 }
 let configPrefetchPromise: Promise<void> | undefined
 export function prefetchConfig() {
+  // northsky: do not fetch upstream AA config when the feature is disabled
+  if (!AGE_ASSURANCE_ENABLED) {
+    logger.debug(`prefetchAgeAssuranceConfig: disabled`)
+    return
+  }
   if (configPrefetchPromise) {
     logger.debug(`prefetchAgeAssuranceConfig: already in progress`)
     return
@@ -142,6 +153,8 @@ export function prefetchConfig() {
   })()
 }
 export async function refetchConfig() {
+  // northsky: avoid AA network work in disabled deployments
+  if (!AGE_ASSURANCE_ENABLED) return undefined
   logger.debug(`refetchConfig: fetching...`)
   const res = await getConfig()
   qc.setQueryData<app.bsky.ageassurance.getConfig.$OutputBody>(
@@ -153,6 +166,8 @@ export async function refetchConfig() {
 export function useConfigQuery() {
   return useQuery(
     {
+      // northsky: keep this upstream query inert when AA is disabled
+      enabled: AGE_ASSURANCE_ENABLED,
       /**
        * Will re-fetch when stale, at most every hour (or 5s in dev for easier
        * testing).
@@ -185,6 +200,8 @@ export function createServerStateQueryKey({did}: {did: string}) {
   return ['serverState', did]
 }
 export async function getServerState({appviewClient}: {appviewClient: Client}) {
+  // northsky: prevent disabled deployments from reporting missing geolocation
+  if (!AGE_ASSURANCE_ENABLED) return null
   if (debug.enabled && debug.serverState)
     return debug.resolve(debug.serverState)
   const geolocation = device.get(['mergedGeolocation'])
@@ -224,6 +241,8 @@ export async function prefetchServerState({
 }: {
   appviewClient: Client
 }) {
+  // northsky: do not prefetch upstream server state while AA is disabled
+  if (!AGE_ASSURANCE_ENABLED) return
   const did = appviewClient.did
 
   if (!did) return
@@ -255,6 +274,8 @@ export async function refetchServerState({
 }: {
   appviewClient: Client
 }) {
+  // northsky: disabled deployments must not refetch upstream server state
+  if (!AGE_ASSURANCE_ENABLED) return null
   const did = appviewClient.did
   if (!did) return
   logger.debug(`refetchServerState: fetching...`)
@@ -292,7 +313,8 @@ export function useServerStateQuery() {
   const did = appviewClient.did
   const query = useQuery(
     {
-      enabled: !!did,
+      // northsky: the upstream AA state query is inactive for this fork
+      enabled: AGE_ASSURANCE_ENABLED && !!did,
       initialData: () => {
         if (!did) return
         return getServerStateFromCache({did})
@@ -694,12 +716,16 @@ export function prefetchAgeAssuranceServerData({
   appviewClient: Client
   accountClient: Client
 }) {
+  // northsky: preserve birthdate prefetch, but gate all AA-only server work
   return Promise.allSettled([
-    // config fetch initiated at the top of the App.platform.tsx files, awaited here
-    configPrefetchPromise,
-    prefetchServerState({appviewClient}),
+    AGE_ASSURANCE_ENABLED ? configPrefetchPromise : Promise.resolve(),
+    AGE_ASSURANCE_ENABLED
+      ? prefetchServerState({appviewClient})
+      : Promise.resolve(),
     prefetchOtherRequiredData({accountClient}),
-    prefetchDeviceSignals({appviewClient}),
+    AGE_ASSURANCE_ENABLED
+      ? prefetchDeviceSignals({appviewClient})
+      : Promise.resolve(),
   ])
 }
 

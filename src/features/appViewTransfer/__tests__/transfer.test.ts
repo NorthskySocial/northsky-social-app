@@ -2,7 +2,11 @@ import {type Client, XrpcResponseError} from '@atproto/lex'
 import {describe, expect, it} from '@jest/globals'
 
 import {app} from '#/lexicons'
-import {createTransferCheckpoint, runAppViewTransfer} from '../transfer'
+import {
+  createTransferCheckpoint,
+  retryDelay,
+  runAppViewTransfer,
+} from '../transfer'
 import {type TransferEndpoint} from '../types'
 
 const SOURCE: TransferEndpoint = {
@@ -372,6 +376,87 @@ describe('runAppViewTransfer', () => {
       'at://did:plc:ryoko/app.bsky.feed.post/one',
       'at://did:plc:ryoko/app.bsky.feed.post/three',
     ])
+  })
+
+  it('spaces consecutive writes', async () => {
+    const writeTimes: number[] = []
+    const {client} = makeClient((nsid, input, service) => {
+      if (nsid === 'app.bsky.bookmark.getBookmarks') {
+        return service === SOURCE_SERVICE
+          ? {
+              bookmarks: ['one', 'two', 'three'].map(id => ({
+                subject: {
+                  uri: `at://did:plc:ryoko/app.bsky.feed.post/${id}`,
+                  cid: `bafy${id}`,
+                },
+              })),
+            }
+          : {bookmarks: []}
+      }
+      if (nsid === 'app.bsky.bookmark.createBookmark') {
+        writeTimes.push(Date.now())
+        return undefined
+      }
+      throw new Error(`Unexpected method: ${nsid}`)
+    })
+
+    const result = await runAppViewTransfer({
+      client,
+      initialCheckpoint: checkpointFor(['bookmarks']),
+      signal: new AbortController().signal,
+      requestSpacingMs: 40,
+      onProgress: () => {},
+    })
+
+    expect(result.collections.bookmarks).toMatchObject({
+      status: 'complete',
+      transferredCount: 3,
+    })
+    expect(writeTimes).toHaveLength(3)
+    // The spacing waits 40ms; the margin absorbs timer imprecision.
+    expect(writeTimes[1] - writeTimes[0]).toBeGreaterThanOrEqual(30)
+    expect(writeTimes[2] - writeTimes[1]).toBeGreaterThanOrEqual(30)
+  })
+
+  it('stops the write pass when the appview keeps rate limiting', async () => {
+    const {client, calls} = makeClient((nsid, _input, service) => {
+      if (nsid === 'app.bsky.graph.getListMutes') {
+        return service === SOURCE_SERVICE
+          ? {
+              lists: ['one', 'two', 'three'].map(id => ({
+                uri: `at://did:plc:ryoko/app.bsky.graph.list/${id}`,
+              })),
+            }
+          : {lists: []}
+      }
+      if (nsid === 'app.bsky.graph.muteActorList') {
+        throw xrpcError(429, 'RateLimitExceeded', 'Slow down', {
+          'retry-after': '0',
+        })
+      }
+      throw new Error(`Unexpected method: ${nsid}`)
+    })
+
+    const result = await runAppViewTransfer({
+      client,
+      initialCheckpoint: checkpointFor(['mutedLists']),
+      signal: new AbortController().signal,
+      requestSpacingMs: 0,
+      onProgress: () => {},
+    })
+
+    /*
+     * One item takes 1 try plus 5 retries, then the pass stops instead of
+     * writing the two items it never reached.
+     */
+    expect(
+      calls.filter(call => call.nsid === 'app.bsky.graph.muteActorList'),
+    ).toHaveLength(6)
+    expect(result.collections.mutedLists).toMatchObject({
+      status: 'failed',
+      failedCount: 3,
+      failureStatus: 429,
+    })
   })
 
   /*
@@ -760,5 +845,25 @@ describe('runAppViewTransfer', () => {
         onProgress: () => {},
       }),
     ).rejects.toThrow('Transfer paused')
+  })
+})
+
+describe('retryDelay', () => {
+  it('backs off a 429 exponentially with jitter up to the cap', () => {
+    const rateLimited = xrpcError(429, 'RateLimitExceeded', 'Slow down')
+    for (let attempt = 0; attempt <= 4; attempt++) {
+      const delay = retryDelay(rateLimited, attempt)
+      expect(delay).toBeGreaterThanOrEqual(2000 * 2 ** attempt)
+      expect(delay).toBeLessThan(2000 * 2 ** attempt + 250)
+    }
+    // Later attempts stay capped at the maximum delay plus jitter.
+    expect(retryDelay(rateLimited, 10)).toBeLessThan(60_250)
+  })
+
+  it('honors the retry-after header of a 429', () => {
+    const retryAfter = xrpcError(429, 'RateLimitExceeded', 'Slow down', {
+      'retry-after': '3',
+    })
+    expect(retryDelay(retryAfter, 0)).toBe(3000)
   })
 })

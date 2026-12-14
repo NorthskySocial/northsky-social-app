@@ -125,47 +125,24 @@ describe('getSlingshotPost', () => {
     expect(getProfile).not.toHaveBeenCalled()
   })
 
-  it('uses profile labels when exact post-label lookup fails', async () => {
+  it('does not recover when post-label lookup fails', async () => {
     const {client, queryLabels, getProfile} = createClient()
     queryLabels.mockRejectedValue(new Error('label service unavailable'))
-    getProfile.mockResolvedValue({labels: [LABEL]})
-
-    const post = await getSlingshotPost({client, atUri: URI})
-
-    expect(post?.labels).toEqual([LABEL])
-    expect(getProfile).toHaveBeenCalledWith({actor: 'did:plc:author'})
-  })
-
-  it.each([
-    {name: 'missing', profile: {}},
-    {name: 'empty', profile: {labels: []}},
-  ])(
-    'does not recover when profile labels are $name after post-label lookup fails',
-    async ({profile}) => {
-      const {client, queryLabels, getProfile} = createClient()
-      queryLabels.mockRejectedValue(new Error('label service unavailable'))
-      getProfile.mockResolvedValue(profile)
-
-      await expect(
-        getSlingshotPost({client, atUri: URI}),
-      ).resolves.toBeUndefined()
-    },
-  )
-
-  /*
-   * A lex client throws on an unsuccessful response instead of returning a
-   * `success: false` body, so the failed-lookup case above is the only shape
-   * this fallback has to handle.
-   */
-
-  it('does not recover when neither label source answers', async () => {
-    const {client, queryLabels, getProfile} = createClient()
-    queryLabels.mockRejectedValue(new Error('label service unavailable'))
-    getProfile.mockRejectedValue(new Error('profile unavailable'))
 
     await expect(
       getSlingshotPost({client, atUri: URI}),
     ).resolves.toBeUndefined()
+    expect(getProfile).not.toHaveBeenCalled()
+  })
+
+  it('does not recover when labels exceed the page bound', async () => {
+    const {client, queryLabels} = createClient()
+    queryLabels.mockResolvedValue({labels: [LABEL], cursor: 'next'})
+
+    await expect(
+      getSlingshotPost({client, atUri: URI}),
+    ).resolves.toBeUndefined()
+    expect(queryLabels).toHaveBeenCalledTimes(5)
   })
 
   it('does not recover a non-post record', async () => {
@@ -371,13 +348,13 @@ describe('getPostThreadWithSlingshotFallback', () => {
 
   it('does not treat a non-app-labeler takedown as trusted', async () => {
     const {client, queryLabels, getProfile} = createClient()
-    queryLabels.mockRejectedValue(new Error('label service unavailable'))
     const untrustedLabel = {...LABEL, val: '!takedown'}
-    getProfile.mockResolvedValue({labels: [untrustedLabel]})
+    queryLabels.mockResolvedValue({labels: [untrustedLabel]})
 
     const post = await getSlingshotPost({client, atUri: URI})
 
     expect(post?.labels).toEqual([untrustedLabel])
+    expect(getProfile).not.toHaveBeenCalled()
   })
 
   it('preserves a missing anchor when Slingshot cannot recover it', async () => {
@@ -408,6 +385,49 @@ describe('getPostThreadWithSlingshotFallback', () => {
 
     expect(result.thread).toHaveLength(1)
     expect(result.hasOtherReplies).toBe(false)
+  })
+
+  it('does not recover a rate-limited request', async () => {
+    const {client, queryLabels} = createClient()
+    const error = new XrpcResponseError(
+      app.bsky.unspecced.getPostThreadV2.main,
+      new Response(JSON.stringify({error: 'RateLimitExceeded'}), {
+        status: 429,
+        headers: {'content-type': 'application/json'},
+      }),
+    )
+
+    await expect(
+      getPostThreadWithSlingshotFallback({
+        client,
+        anchor: URI,
+        getThread: () => Promise.reject(error),
+        toThreadItem: postThreadItem,
+      }),
+    ).rejects.toBe(error)
+    expect(getRecordByUri).not.toHaveBeenCalled()
+    expect(queryLabels).not.toHaveBeenCalled()
+  })
+
+  it('recovers a server error', async () => {
+    const {client, queryLabels} = createClient()
+    queryLabels.mockResolvedValue({labels: []})
+    const error = new XrpcResponseError(
+      app.bsky.unspecced.getPostThreadV2.main,
+      new Response(JSON.stringify({error: 'ServiceUnavailable'}), {
+        status: 503,
+        headers: {'content-type': 'application/json'},
+      }),
+    )
+
+    const result = await getPostThreadWithSlingshotFallback({
+      client,
+      anchor: URI,
+      getThread: () => Promise.reject(error),
+      toThreadItem: postThreadItem,
+    })
+
+    expect(result.thread).toHaveLength(1)
   })
 
   it('rethrows a non-retryable request failure', async () => {

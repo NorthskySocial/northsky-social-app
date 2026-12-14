@@ -1,4 +1,5 @@
 import {View} from 'react-native'
+import {type ModerationDecision} from '@bsky/sdk/moderation'
 import {msg} from '@lingui/core/macro'
 import {useLingui} from '@lingui/react'
 import {Trans} from '@lingui/react/macro'
@@ -13,15 +14,20 @@ import {type app} from '#/lexicons'
 
 export function ProfileHeaderHandle({
   profile,
+  moderation,
   disableTaps,
 }: {
   profile: Shadow<app.bsky.actor.defs.ProfileViewDetailed>
+  moderation: ModerationDecision
   disableTaps?: boolean
 }) {
   const t = useTheme()
   const {_} = useLingui()
   const invalidHandle = isInvalidHandle(profile.handle)
   const blockHide = profile.viewer?.blocking || profile.viewer?.blockedBy
+  const pronouns = profile.pronouns?.trim()
+  const showPronouns =
+    !!pronouns && !blockHide && !moderation.ui('profileView').blur
   return (
     <View
       style={[a.flex_row, a.gap_sm, a.align_center, {maxWidth: '100%'}]}
@@ -34,44 +40,66 @@ export function ProfileHeaderHandle({
           </Text>
         </View>
       ) : undefined}
-      <Text
-        emoji
-        numberOfLines={1}
-        style={[
-          invalidHandle
-            ? [
-                a.border,
-                a.text_xs,
-                a.px_sm,
-                a.py_xs,
-                a.rounded_xs,
-                {borderColor: t.palette.contrast_200},
-              ]
-            : [a.text_md, a.leading_snug, t.atoms.text_contrast_medium],
-          web({
-            wordBreak: 'break-all',
-            direction: 'ltr',
-            unicodeBidi: 'isolate',
-          }),
-        ]}>
-        {invalidHandle
-          ? _(msg`⚠Invalid Handle`)
-          : sanitizeHandle(
-              profile.handle,
-              '@',
-              // forceLTR handled by CSS above on web
-              IS_NATIVE,
-            )}
-      </Text>
-      {/* northsky: pronouns */}
-      {profile.pronouns && (
-        <View
-          style={[t.atoms.bg_contrast_50, a.rounded_full, a.px_sm, a.py_xs]}>
-          <Text emoji style={[t.atoms.text, a.text_sm, a.font_medium]}>
-            {profile.pronouns}
-          </Text>
-        </View>
-      )}
+      {/*
+       * Inner row so a long handle shortens while the pronouns stay whole. The
+       * 10pt gap matches the spacing between the follower counts in Metrics.tsx.
+       */}
+      <View style={[a.flex_row, a.flex_shrink, a.align_center, {gap: 10}]}>
+        <Text
+          emoji
+          numberOfLines={1}
+          style={[
+            a.flex_shrink,
+            invalidHandle
+              ? [
+                  a.border,
+                  a.text_xs,
+                  a.px_sm,
+                  a.py_xs,
+                  a.rounded_xs,
+                  {borderColor: t.palette.contrast_200},
+                ]
+              : [a.text_md, a.leading_snug, t.atoms.text_contrast_medium],
+            web({
+              wordBreak: 'break-all',
+              direction: 'ltr',
+              unicodeBidi: 'isolate',
+            }),
+          ]}>
+          {invalidHandle
+            ? _(msg`⚠Invalid Handle`)
+            : sanitizeHandle(
+                profile.handle,
+                '@',
+                // forceLTR handled by CSS above on web
+                IS_NATIVE,
+              )}
+        </Text>
+        {showPronouns && (
+          // northsky: pronouns sit in a pill badge, as before upstream added them
+          <View
+            style={[
+              a.flex_shrink_0,
+              t.atoms.bg_contrast_50,
+              a.rounded_full,
+              a.px_sm,
+              a.py_xs,
+            ]}>
+            <Text
+              emoji
+              numberOfLines={1}
+              testID="profileHeaderPronouns"
+              style={[
+                t.atoms.text,
+                a.text_sm,
+                a.font_medium,
+                web({unicodeBidi: 'isolate'}),
+              ]}>
+              {pronouns}
+            </Text>
+          </View>
+        )}
+      </View>
     </View>
   )
 }

@@ -90,12 +90,13 @@ export function createTablerIcon({
   const Icon = forwardRef<Svg, Props>(function TablerIconImpl(props, ref) {
     const {
       fill,
-      size,
+      width: svgWidth,
+      height: svgHeight,
       style,
       gradient,
       strokeWidth: strokeWidthOverride,
       ...rest
-    } = useCommonSVGProps(props)
+    } = useCommonSVGProps(props, viewBox)
 
     /* A call site can ask for a heavier stroke. Small sizes need it: the same
      * width that reads well at 24px looks thin at the 18px the feed uses. The
@@ -112,8 +113,8 @@ export function createTablerIcon({
         {...rest}
         ref={ref}
         viewBox={viewBox}
-        width={size}
-        height={size}
+        width={svgWidth}
+        height={svgHeight}
         style={[style]}>
         {gradient}
         <G transform={transform}>
@@ -163,7 +164,10 @@ export function createTablerFilledIcon({
 
   const Icon = forwardRef<Svg, Props>(
     function TablerFilledIconImpl(props, ref) {
-      const {fill, size, style, gradient, ...rest} = useCommonSVGProps(props)
+      const {fill, width, height, style, gradient, ...rest} = useCommonSVGProps(
+        props,
+        viewBox,
+      )
 
       return (
         <Svg
@@ -171,8 +175,8 @@ export function createTablerFilledIcon({
           {...rest}
           ref={ref}
           viewBox={viewBox}
-          width={size}
-          height={size}
+          width={width}
+          height={height}
           style={[style]}>
           {gradient}
           <G transform={transform}>

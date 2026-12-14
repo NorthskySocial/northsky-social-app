@@ -1,52 +1,34 @@
-import {type Service} from '@atproto/lex'
+import {type Client} from '@atproto/lex'
+import {type AtIdentifierString} from '@atproto/syntax'
 
-import {logger} from '#/logger'
-import {type app} from '#/lexicons'
-import {type AppView, FALLBACK_APPVIEW} from './appview'
+import {app} from '#/lexicons'
+import {FALLBACK_APPVIEW} from './appview'
+
+type ProfileViewDetailed = app.bsky.actor.defs.ProfileViewDetailed
 
 /**
- * Per-call `service` options that target the Bluesky appview. Mirrors the
- * per-call override pattern in `src/brand/searchRouting.ts`.
+ * Read a profile from the Bluesky appview, whichever appview the client is
+ * routed to. Mirrors the per-call override in `src/brand/searchRouting.ts`.
  */
-interface AppviewProxyOpts {
-  service: Service
+export function fetchBlueskyProfile(
+  client: Client,
+  did: string,
+): Promise<ProfileViewDetailed> {
+  return client.call(
+    app.bsky.actor.getProfile,
+    {actor: did as AtIdentifierString},
+    {service: `${FALLBACK_APPVIEW.did}#bsky_appview`},
+  )
 }
 
 /**
  * Keep the routed appview's profile and viewer state, but prefer Bluesky's
- * global counts and known followers when they are available.
+ * global counts and known followers.
  */
-export async function getProfileWithGlobalCounts(
-  appview: AppView,
-  operation: string,
-  request: (
-    opts?: AppviewProxyOpts,
-  ) => Promise<app.bsky.actor.defs.ProfileViewDetailed>,
-): Promise<app.bsky.actor.defs.ProfileViewDetailed> {
-  if (appview.did === FALLBACK_APPVIEW.did) {
-    return await request()
-  }
-
-  const routedPromise = request()
-  const blueskyPromise = request({
-    service: `${FALLBACK_APPVIEW.did}#bsky_appview`,
-  }).catch(error => {
-    logger.warn(
-      `globalProfileCounts: ${operation} failed on Bluesky; using ${appview.did}`,
-      {safeMessage: error},
-    )
-    return null
-  })
-
-  const [routedProfile, blueskyProfile] = await Promise.all([
-    routedPromise,
-    blueskyPromise,
-  ])
-
-  if (!blueskyProfile) {
-    return routedProfile
-  }
-
+export function mergeGlobalProfileCounts(
+  routedProfile: ProfileViewDetailed,
+  blueskyProfile: ProfileViewDetailed,
+): ProfileViewDetailed {
   return {
     ...routedProfile,
     followersCount:
