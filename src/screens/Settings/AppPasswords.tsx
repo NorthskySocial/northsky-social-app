@@ -18,6 +18,7 @@ import {
   useAppPasswordDeleteMutation,
   useAppPasswordsQuery,
 } from '#/state/queries/app-passwords'
+import {useSession} from '#/state/session' // northsky
 import {EmptyState} from '#/view/com/util/EmptyState'
 import {ErrorScreen} from '#/view/com/util/error/ErrorScreen'
 import {atoms as a, useTheme} from '#/alf'
@@ -33,6 +34,7 @@ import {Loader} from '#/components/Loader'
 import * as Prompt from '#/components/Prompt'
 import * as Toast from '#/components/Toast'
 import {Text} from '#/components/Typography'
+import {PasswordRequiredNotice} from '#/features/oauth/components/PasswordRequiredNotice' // northsky
 import {type com} from '#/lexicons'
 import {AddAppPasswordDialog} from './components/AddAppPasswordDialog'
 import * as SettingsList from './components/SettingsList'
@@ -42,6 +44,7 @@ export function AppPasswordsScreen({}: Props) {
   const {_} = useLingui()
   const {data: appPasswords, error} = useAppPasswordsQuery()
   const createAppPasswordControl = useDialogControl()
+  const {currentAccount} = useSession() // northsky
 
   return (
     <Layout.Screen testID="AppPasswordsScreen">
@@ -55,7 +58,12 @@ export function AppPasswordsScreen({}: Props) {
         <Layout.Header.Slot />
       </Layout.Header.Outer>
       <Layout.Content>
-        {error ? (
+        {currentAccount?.isOauthSession ? (
+          // northsky: an OAuth session cannot manage app passwords
+          <View style={[a.p_xl]}>
+            <PasswordRequiredNotice action="appPasswords" />
+          </View>
+        ) : error ? (
           <ErrorScreen
             title={_(msg`Oops!`)}
             message={_(msg`There was an issue fetching your app passwords`)}

@@ -121,7 +121,10 @@ function AccountItem({
     onSelect(account)
   }, [account, onSelect])
 
-  const isLoggedOut = !account.refreshJwt || isJwtExpired(account.refreshJwt)
+  // northsky: an OAuth account is signed in while its marker is set
+  const isLoggedOut =
+    !account.isOauthSession &&
+    (!account.refreshJwt || isJwtExpired(account.refreshJwt))
 
   return (
     <Button

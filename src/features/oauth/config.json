@@ -1,0 +1,33 @@
+{
+  "clientName": "Northsky",
+  "origin": "https://northsky.app",
+  "metadataPath": "/oauth-client-metadata.json",
+  "redirectPath": "/",
+  "handleResolver": "https://northsky.social",
+  "defaultOnWeb": true,
+  "optionalScopes": [
+    "account:email?action=manage"
+  ],
+  "scope": [
+    "atproto",
+    "include:app.bsky.authFullApp?aud=did:web:api.blacksky.community%23bsky_appview",
+    "include:app.bsky.authFullApp?aud=did:web:api.bsky.app%23bsky_appview",
+    "include:chat.bsky.authFullChatClient?aud=did:web:api.bsky.chat%23bsky_chat",
+    "repo:blue.moji.collection.item",
+    "repo:blue.moji.packs.pack",
+    "repo:blue.moji.packs.packitem",
+    "repo:community.lexicon.preference.ai",
+    "repo:com.germnetwork.declaration",
+    "blob:image/*",
+    "blob:video/*",
+    "blob:text/vtt",
+    "rpc:com.atproto.moderation.createReport?aud=*",
+    "rpc:app.bsky.feed.sendInteractions?aud=*",
+    "rpc:app.bsky.video.getUploadLimits?aud=*",
+    "rpc:com.atproto.repo.uploadBlob?aud=*",
+    "rpc?lxm=tools.ozone.inbox.appealActionedSubject&lxm=tools.ozone.inbox.getAccountStatus&lxm=tools.ozone.inbox.getActionedSubject&lxm=tools.ozone.inbox.getNotificationPreferences&lxm=tools.ozone.inbox.getReport&lxm=tools.ozone.inbox.getUnreadCount&lxm=tools.ozone.inbox.listActionedSubjects&lxm=tools.ozone.inbox.listReports&lxm=tools.ozone.inbox.putNotificationPreferences&lxm=tools.ozone.inbox.updateSeen&aud=*",
+    "account:email?action=manage",
+    "account:status?action=manage",
+    "identity:handle"
+  ]
+}

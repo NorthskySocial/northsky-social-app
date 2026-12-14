@@ -82,6 +82,7 @@ import {
   Provider as LiveEventsProvider,
 } from '#/features/liveEvents/context'
 import {useIsBlackTheme} from '#/features/northskyAppearance/blackTheme' // northsky: black theme
+import {finishOAuthSignIn, prepareOAuthLaunch} from '#/features/oauth/session' // northsky: OAuth sign-in
 import * as Geo from '#/geolocation'
 import {Splash} from '#/Splash'
 import {Provider as HideBottomBarBorderProvider} from './lib/hooks/useHideBottomBarBorder'
@@ -97,11 +98,13 @@ if (LIVE_EVENTS_ENABLED) {
   void prefetchLiveEvents()
 }
 void prefetchAppConfig()
+// northsky: take OAuth callback parameters off the URL before anything renders
+prepareOAuthLaunch()
 
 function InnerApp() {
   const [isReady, setIsReady] = useState(false)
   const {currentAccount} = useSession()
-  const {resumeSession} = useSessionApi()
+  const {resumeSession, login} = useSessionApi() // northsky: login for OAuth
   const theme = useColorModeTheme()
   const isBlack = useIsBlackTheme() // northsky: black theme
   const {t: l} = useLingui()
@@ -111,7 +114,10 @@ function InnerApp() {
   useEffect(() => {
     async function onLaunch(account?: SessionAccount) {
       try {
-        if (account) {
+        // northsky: a page loaded back from OAuth signs in instead of resuming
+        if (await finishOAuthSignIn(login)) {
+          // signed in by the callback
+        } else if (account) {
           await resumeSession(account)
         } else {
           await features.init
@@ -123,7 +129,7 @@ function InnerApp() {
     }
     const account = readLastActiveAccount()
     void onLaunch(account)
-  }, [resumeSession])
+  }, [resumeSession, login]) // northsky: login
 
   useEffect(() => {
     return listenSessionDropped(() => {
