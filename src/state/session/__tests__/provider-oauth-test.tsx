@@ -456,4 +456,21 @@ describe('cross-tab sync', () => {
     await act(async () => {})
     expect(mockPasswordResume).toHaveBeenCalledTimes(1)
   })
+
+  it('retries the kind change on a later broadcast when the first resume never finished', async () => {
+    const harness = renderProvider()
+    await loginWithOAuth(harness)
+    const asPassword: SessionAccount = {
+      ...oauthAccount(),
+      isOauthSession: undefined,
+      refreshJwt: 'r',
+      accessJwt: 'a',
+    }
+    mockPasswordResume.mockReturnValue(new Promise(() => {}))
+    receive({accounts: [asPassword], currentAccount: asPassword})
+    await act(async () => {})
+    receive({accounts: [asPassword], currentAccount: asPassword})
+    await act(async () => {})
+    expect(mockPasswordResume).toHaveBeenCalledTimes(2)
+  })
 })

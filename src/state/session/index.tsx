@@ -664,9 +664,8 @@ export function Provider({children}: React.PropsWithChildren<{}>) {
            * so there is nothing to rebuild; only a change of session kind
            * (password in one tab, OAuth in the other) needs a new bundle.
            */
-          const liveIsOAuth = !!state.accounts.find(
-            a => a.did === syncedAccount.did,
-          )?.isOauthSession
+          const liveIsOAuth =
+            !!prevBundle.session && !isPasswordSessionBundle(prevBundle)
           if (!!syncedAccount.isOauthSession !== liveIsOAuth) {
             void resumeSession(syncedAccount)
             return
