@@ -120,6 +120,11 @@ function OAuthSignIn({
             l`We couldn’t find an account with that username. Check that you’ve typed it correctly.`,
           )
           break
+        case 'lookup-failed':
+          setError(
+            l`We couldn’t look up that username right now. Try again in a moment.`,
+          )
+          break
         default:
           setError(cleanError(e))
       }
