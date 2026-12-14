@@ -85,6 +85,13 @@ describe('resolveOAuthEnvironment', () => {
     expect(
       resolveOAuthEnvironment({
         protocol: 'https:',
+        hostname: '127.0.0.1',
+        port: '8081',
+      }),
+    ).toBe('disabled')
+    expect(
+      resolveOAuthEnvironment({
+        protocol: 'https:',
         hostname: 'staging.northsky.app',
       }),
     ).toBe('disabled')

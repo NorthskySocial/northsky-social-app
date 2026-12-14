@@ -20,7 +20,7 @@ let pendingSignIn: Promise<boolean> | undefined
  * client's callbacks arrive in the fragment (`responseMode: 'fragment'`) and
  * carry `iss` (RFC 9207).
  *
- * On `localhost` it moves the page to `127.0.0.1`: the loopback redirect URI
+ * On `localhost` or `[::1]` it moves the page to `127.0.0.1`: the loopback redirect URI
  * uses the IP, and IndexedDB (where the pending authorization lives) is per
  * origin.
  *
@@ -33,7 +33,7 @@ export function prepareOAuthLaunch(): void {
   if (typeof window === 'undefined' || window.self !== window.top) return
   if (!isOAuthAvailable()) return
   const {location, history} = window
-  if (location.hostname === 'localhost') {
+  if (location.hostname === 'localhost' || location.hostname === '[::1]') {
     const url = new URL(location.href)
     url.hostname = '127.0.0.1'
     location.replace(url.href)

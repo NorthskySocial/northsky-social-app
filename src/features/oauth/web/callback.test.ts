@@ -149,6 +149,12 @@ describe('prepareOAuthLaunch', () => {
     load().callback.prepareOAuthLaunch()
     expect(replace).toHaveBeenCalledWith('http://127.0.0.1:8081/x?y#z')
   })
+
+  it('moves the IPv6 loopback to the loopback IP too', () => {
+    setUrl('http://[::1]:8081/x?y#z')
+    load().callback.prepareOAuthLaunch()
+    expect(replace).toHaveBeenCalledWith('http://127.0.0.1:8081/x?y#z')
+  })
 })
 
 describe('finishOAuthSignIn', () => {

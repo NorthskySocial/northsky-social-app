@@ -94,7 +94,10 @@ export function resolveOAuthEnvironment(location: {
     hostname === '[::1]' ||
     hostname === 'localhost'
   ) {
-    return 'loopback'
+    // The loopback redirect URI is plain http on 127.0.0.1, and the pending
+    // authorization lives in this origin's IndexedDB, so an https loopback
+    // origin could not get its callback back to its own state.
+    return protocol === 'http:' ? 'loopback' : 'disabled'
   }
   const origin = `${protocol}//${hostname}${port ? `:${port}` : ''}`
   return origin === OAUTH_ORIGIN ? 'confidential' : 'disabled'
