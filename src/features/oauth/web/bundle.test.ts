@@ -283,6 +283,22 @@ describe('scope refusal logging', () => {
 })
 
 describe('session deletion', () => {
+  it('fails to prepare a bundle whose session was deleted meanwhile', async () => {
+    const onSessionChange = jest.fn()
+    const session = fakeSession({
+      fetchHandler: () => {
+        capturedDeletedHandler!(DID, new Error('revoked'))
+        return Promise.resolve(
+          jsonResponse({did: DID, handle: 'alice.northsky.social'}),
+        )
+      },
+    })
+    await expect(
+      createOAuthSessionBundle(asSession(session), onSessionChange, 'login'),
+    ).rejects.toThrow('revoked')
+    expect(onSessionChange).not.toHaveBeenCalled()
+  })
+
   it('reports an expired session once, and not after disposal', async () => {
     const onSessionChange = jest.fn()
     const {bundle} = await createOAuthSessionBundle(

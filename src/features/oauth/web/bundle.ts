@@ -45,9 +45,17 @@ const SNAPSHOT_TIMEOUT_MS = 10_000
  */
 const deletedSessionCallbacks = new Map<string, (cause: unknown) => void>()
 
+/*
+ * Bundles still being prepared. A deletion that lands before a bundle is armed
+ * has nobody to tell, so the preparing bundle notes it and fails instead of
+ * returning an account whose credentials are already gone.
+ */
+const preparingSessionCallbacks = new Map<string, (cause: unknown) => void>()
+
 function dispatchSessionDeleted(did: string, cause: unknown) {
   try {
     deletedSessionCallbacks.get(did)?.(cause)
+    preparingSessionCallbacks.get(did)?.(cause)
   } catch (e) {
     logger.error('oauth: session-deleted handler threw', describeOAuthError(e))
   }
@@ -151,10 +159,17 @@ export async function createOAuthSessionBundle(
 ): Promise<{account: SessionAccount; bundle: OAuthSessionBundle}> {
   let killed = false
   const did = session.did
+  let deletedWhilePreparing: {cause: unknown} | undefined
+  const onDeletedWhilePreparing = (cause: unknown) => {
+    deletedWhilePreparing = {cause}
+  }
   const kill = () => {
     killed = true
     if (deletedSessionCallbacks.get(did) === onDeleted) {
       deletedSessionCallbacks.delete(did)
+    }
+    if (preparingSessionCallbacks.get(did) === onDeletedWhilePreparing) {
+      preparingSessionCallbacks.delete(did)
     }
   }
   const agent: Agent = {
@@ -184,6 +199,8 @@ export async function createOAuthSessionBundle(
     onSessionChange(bundle, did, 'expired')
   }
   registerBundleKillSwitch(bundle, kill)
+  setSessionDeletedHandler(dispatchSessionDeleted)
+  preparingSessionCallbacks.set(did, onDeletedWhilePreparing)
 
   let account!: SessionAccount
   try {
@@ -228,13 +245,16 @@ export async function createOAuthSessionBundle(
       accountClient: bundle.pdsClient,
     })
     await Promise.all([gates, ageAssurance])
+    if (deletedWhilePreparing) throw deletedWhilePreparing.cause
   } catch (e) {
     disposeBundle(bundle)
     throw e
   }
 
-  setSessionDeletedHandler(dispatchSessionDeleted)
   deletedSessionCallbacks.set(did, onDeleted)
+  if (preparingSessionCallbacks.get(did) === onDeletedWhilePreparing) {
+    preparingSessionCallbacks.delete(did)
+  }
   return {account, bundle}
 }
 
