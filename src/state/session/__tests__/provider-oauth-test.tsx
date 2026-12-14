@@ -295,6 +295,31 @@ describe('resumeSession', () => {
     expect(persisted.accounts[0].isOauthSession).toBeUndefined()
   })
 
+  it('keeps the replacement session marker when a superseded resume fails', async () => {
+    const oauth = oauthAccount()
+    mockPersisted.session = {accounts: [oauth], currentAccount: oauth}
+    const harness = renderProvider()
+    let rejectResume!: (e: unknown) => void
+    mockResumeOAuth.mockReturnValue(
+      new Promise((_resolve, reject) => {
+        rejectResume = reject
+      }),
+    )
+    let resume!: Promise<unknown>
+    await act(async () => {
+      resume = harness.api.resumeSession(oauth).catch(() => {})
+      await Promise.resolve()
+    })
+    await loginWithOAuth(harness)
+    await act(async () => {
+      rejectResume(new OAuthSessionGoneError('gone'))
+      await resume
+    })
+    expect(
+      harness.session().accounts.find(a => a.did === OAUTH_DID)?.isOauthSession,
+    ).toBe(true)
+  })
+
   it('keeps the marker when the resume failed for another reason', async () => {
     const oauth = oauthAccount()
     mockPersisted.session = {accounts: [oauth], currentAccount: oauth}

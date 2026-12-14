@@ -448,8 +448,9 @@ export function Provider({children}: React.PropsWithChildren<{}>) {
           ? resumeOAuthSessionBundle(storedAccount, onSessionChange)
           : createSessionBundleAndResume(storedAccount, onSessionChange))
       } catch (e) {
-        // northsky: a dead OAuth session must show the account as signed out
-        if (e instanceof OAuthSessionGoneError) {
+        // northsky: a dead OAuth session must show the account as signed out,
+        // unless a newer sign-in superseded this resume and owns the marker
+        if (e instanceof OAuthSessionGoneError && !signal.aborted) {
           store.dispatch({
             type: 'oauth-session-missing',
             accountDid: storedAccount.did,
