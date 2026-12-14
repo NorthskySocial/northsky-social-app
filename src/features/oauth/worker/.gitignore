@@ -1,0 +1,3 @@
+# Local Wrangler state and the development secrets (a private key)
+.dev.vars
+.wrangler/
