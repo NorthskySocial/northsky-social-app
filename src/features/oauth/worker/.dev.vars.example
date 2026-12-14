@@ -1,0 +1,4 @@
+# Copy to .dev.vars for `wrangler dev`. Never commit real values.
+CLIENT_ID=https://example.test/oauth-client-metadata.json
+ALLOWED_ORIGIN=https://example.test
+OAUTH_PRIVATE_JWK={"kty":"EC","crv":"P-256","kid":"dev-key","x":"...","y":"...","d":"..."}
