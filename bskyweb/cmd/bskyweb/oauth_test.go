@@ -105,18 +105,28 @@ func TestOAuthMetadataServedFromStaticFS(t *testing.T) {
 }
 
 // The browser reads window.__NORTHSKY_OAUTH__ while the app starts, so the
-// config must be in the page before the first app script, or production would
-// treat OAuth as unavailable and ignore a callback.
+// config must be in the page before the app scripts, or production would
+// treat OAuth as unavailable and ignore a callback. The scripts come from the
+// generated scripts.html, whose content differs per build, so the order is
+// checked against the include in the template source.
 func TestRenderBase_OAuthConfigBeforeAppScripts(t *testing.T) {
+	source, err := bskyweb.TemplateFS.ReadFile("templates/base.html")
+	if err != nil {
+		t.Fatalf("read base.html: %v", err)
+	}
+	config := strings.Index(string(source), "__NORTHSKY_OAUTH__")
+	scripts := strings.Index(string(source), `{% include "scripts.html" %}`)
+	if config < 0 || scripts < 0 {
+		t.Fatalf("config at %d, scripts include at %d", config, scripts)
+	}
+	if config > scripts {
+		t.Errorf("the OAuth config (%d) must precede the scripts include (%d)", config, scripts)
+	}
+
 	html := renderTemplate(t, "base.html", pongo2.Context{
 		"oauthConfig": oauthClientConfigLiteral("https://oauth.example/sign"),
 	})
-	config := strings.Index(html, "__NORTHSKY_OAUTH__")
-	script := strings.Index(html, `<script defer="defer"`)
-	if config < 0 || script < 0 {
-		t.Fatalf("config at %d, first app script at %d", config, script)
-	}
-	if config > script {
-		t.Errorf("the OAuth config (%d) must precede the first app script (%d)", config, script)
+	if !strings.Contains(html, "window.__NORTHSKY_OAUTH__ = ") {
+		t.Error("the rendered page does not carry the OAuth config")
 	}
 }
