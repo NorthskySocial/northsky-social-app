@@ -282,6 +282,33 @@ describe('scope refusal logging', () => {
   })
 })
 
+describe('account snapshot', () => {
+  it('pairs the account with the audience the request left in the token', async () => {
+    let aud = 'https://old-pds.northsky.social'
+    const session = fakeSession({
+      fetchHandler: () => {
+        aud = 'https://new-pds.northsky.social' // the request refreshed the token
+        return Promise.resolve(
+          jsonResponse({did: DID, handle: 'alice.northsky.social'}),
+        )
+      },
+    })
+    session.getTokenInfo.mockImplementation(() =>
+      Promise.resolve({
+        scope: GRANTED_SCOPE,
+        aud,
+        iss: 'https://northsky.social',
+      }),
+    )
+    const {account} = await createOAuthSessionBundle(
+      asSession(session),
+      jest.fn(),
+      'login',
+    )
+    expect(account.pdsUrl).toBe('https://new-pds.northsky.social/')
+  })
+})
+
 describe('session deletion', () => {
   it('fails to prepare a bundle whose session was deleted meanwhile', async () => {
     const onSessionChange = jest.fn()
