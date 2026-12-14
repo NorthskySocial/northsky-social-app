@@ -25,6 +25,7 @@ import {PencilLine_Stroke2_Corner2_Rounded as PencilIcon} from '#/components/ico
 import {ShieldCheck_Stroke2_Corner0_Rounded as ShieldIcon} from '#/components/icons/Shield'
 import {Trash_Stroke2_Corner2_Rounded} from '#/components/icons/Trash'
 import * as Layout from '#/components/Layout'
+import {isEmailUnavailable} from '#/features/oauth/account' // northsky
 import {ChangeHandleDialog} from './components/ChangeHandleDialog'
 import {ChangePasswordDialog} from './components/ChangePasswordDialog'
 import {DeactivateAccountDialog} from './components/DeactivateAccountDialog'
@@ -71,7 +72,13 @@ export function AccountSettingsScreen({}: Props) {
             {currentAccount && (
               <>
                 <SettingsList.BadgeText style={[a.flex_1]}>
-                  {currentAccount.email || <Trans>(no email)</Trans>}
+                  {currentAccount.email ||
+                    // northsky: an OAuth session may not have the email permission
+                    (isEmailUnavailable(currentAccount) ? (
+                      <Trans>(not shared)</Trans>
+                    ) : (
+                      <Trans>(no email)</Trans>
+                    ))}
                 </SettingsList.BadgeText>
                 {currentAccount.emailConfirmed && (
                   <ShieldIcon fill={t.palette.primary_500} size="md" />

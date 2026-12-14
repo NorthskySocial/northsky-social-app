@@ -46,6 +46,11 @@ const accountSchema = z.object({
   status: z.string().optional(),
   pdsUrl: z.string().optional(),
   isSelfHosted: z.boolean().optional(),
+  /*
+   * northsky: this account has an OAuth session in this browser's OAuth store;
+   * OAuth accounts persist no JWTs (see src/features/oauth)
+   */
+  isOauthSession: z.boolean().optional(),
 })
 export type PersistedAccount = z.infer<typeof accountSchema>
 

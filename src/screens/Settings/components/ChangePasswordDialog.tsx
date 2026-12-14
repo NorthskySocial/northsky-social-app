@@ -19,6 +19,8 @@ import {Loader} from '#/components/Loader'
 import * as Toast from '#/components/Toast'
 import {Text} from '#/components/Typography'
 import {IS_NATIVE} from '#/env'
+import {isEmailUnavailable} from '#/features/oauth/account' // northsky
+import {PasswordRequiredNotice} from '#/features/oauth/components/PasswordRequiredNotice' // northsky
 import {com} from '#/lexicons'
 
 enum Stages {
@@ -31,8 +33,24 @@ export function ChangePasswordDialog({
 }: {
   control: Dialog.DialogControlProps
 }) {
+  const {t: l} = useLingui() // northsky
   const {height} = useWindowDimensions()
   const [isProcessing, setIsProcessing] = useState(false)
+  const {currentAccount} = useSession() // northsky
+
+  // northsky: the reset code is emailed, and this session cannot see the email
+  if (currentAccount && isEmailUnavailable(currentAccount)) {
+    return (
+      <Dialog.Outer control={control}>
+        <Dialog.Handle />
+        <Dialog.ScrollableInner
+          label={l`Change password dialog`}
+          style={web({maxWidth: 400})}>
+          <PasswordRequiredNotice action="changePassword" />
+        </Dialog.ScrollableInner>
+      </Dialog.Outer>
+    )
+  }
 
   return (
     <Dialog.Outer

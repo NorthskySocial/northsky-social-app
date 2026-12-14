@@ -140,6 +140,11 @@
   <script>window.__NORTHSKY_DONATIONS__ = {{ donationConfig|safe }}</script>
   {% endif %}
 
+  {% if oauthConfig %}
+  <!-- northsky: OAuth runtime config (assertion Worker URL) -->
+  <script>window.__NORTHSKY_OAUTH__ = {{ oauthConfig|safe }}</script>
+  {% endif %}
+
   {% if featureGateBootstrap %}
   <script id="bsky-app-config" type="application/json">{{ featureGateBootstrap|safe }}</script>
   {% endif %}

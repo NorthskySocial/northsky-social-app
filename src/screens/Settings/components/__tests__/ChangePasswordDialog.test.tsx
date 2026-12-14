@@ -6,6 +6,7 @@ import {ChangePasswordDialog} from '../ChangePasswordDialog'
 
 const mockCall = jest.fn()
 const mockClose = jest.fn<void, [(() => void)?]>()
+let mockAccount: Record<string, unknown> = {email: 'alice@example.com'}
 
 jest.mock('@lingui/react', () => ({
   useLingui: () => ({_: (value: {message: string}) => value.message}),
@@ -13,10 +14,16 @@ jest.mock('@lingui/react', () => ({
 }))
 jest.mock('#/state/session', () => ({
   usePdsClient: () => ({call: mockCall}),
-  useSession: () => ({currentAccount: {email: 'alice@example.com'}}),
+  useSession: () => ({currentAccount: mockAccount}),
   useSessionApi: () => ({logoutCurrentAccount: jest.fn()}),
 }))
 jest.mock('#/logger', () => ({logger: {error: jest.fn()}}))
+jest.mock('#/features/oauth/components/PasswordRequiredNotice', () => ({
+  PasswordRequiredNotice: ({action}: {action: string}) => {
+    const {Text} = require('react-native') as typeof import('react-native')
+    return <Text testID="passwordRequiredNotice">{action}</Text>
+  },
+}))
 jest.mock('#/alf', () => ({
   atoms: new Proxy({}, {get: () => ({})}),
   android: () => ({}),
@@ -165,6 +172,16 @@ describe('ChangePasswordDialog', () => {
   beforeEach(() => {
     jest.clearAllMocks()
     mockCall.mockResolvedValue({})
+    mockAccount = {email: 'alice@example.com'}
+  })
+
+  it('offers the account page instead of a code when the email is not shared', () => {
+    mockAccount = {isOauthSession: true}
+    renderDialog()
+    expect(screen.getByTestId('passwordRequiredNotice')).toHaveTextContent(
+      'changePassword',
+    )
+    expect(screen.queryByLabelText('Change password')).toBeNull()
   })
 
   it('locks dismissal while a reset is pending, until the programmatic close', async () => {

@@ -1,0 +1,9 @@
+{
+  "name": "northsky-oauth-assertion",
+  "main": "index.ts",
+  "compatibility_date": "2026-12-01",
+  "vars": {
+    "CLIENT_ID": "https://northsky.app/oauth-client-metadata.json",
+    "ALLOWED_ORIGIN": "https://northsky.app"
+  }
+}

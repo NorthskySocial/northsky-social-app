@@ -566,6 +566,9 @@ export const LoginForm = ({
   )
 }
 
+// northsky: the OAuth sign-in screen wraps this form and forwards its props
+export type LoginFormProps = React.ComponentProps<typeof LoginForm>
+
 function HostingProviderIndicator({
   state,
   onPress,

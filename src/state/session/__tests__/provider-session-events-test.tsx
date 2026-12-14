@@ -117,6 +117,8 @@ jest.mock('../session-core', () => ({
     // @ts-expect-error the stub's arity is checked by its own signature
     mockRebuild(...args),
   disposeBundle: (bundle: unknown) => mockDisposeBundle(bundle),
+  // the fake bundles stand in for password sessions
+  isPasswordSessionBundle: () => true,
 }))
 jest.mock('../create-account', () => ({
   createSessionBundleAndCreateAccount: () => new Promise(() => {}),

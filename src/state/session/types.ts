@@ -1,3 +1,5 @@
+import {type OAuthSession} from '@atproto/oauth-client' // northsky
+
 import {type PersistedAccount} from '#/state/persisted'
 import {type Metrics} from '#/analytics/metrics'
 
@@ -32,6 +34,8 @@ export type SessionApiContext = {
       identifier: string
       password: string
       authFactorToken?: string | undefined
+      // northsky: sign in with an OAuth session instead of a password
+      oauthSession?: OAuthSession
     },
     logContext: Metrics['account:loggedIn']['logContext'],
   ) => Promise<void>
@@ -41,10 +45,14 @@ export type SessionApiContext = {
   logoutEveryAccount: (
     logContext: Metrics['account:loggedOut']['logContext'],
   ) => void
+  /**
+   * northsky: resolves with whether the account became the current one. It is `false`
+   * when the resume was superseded or the account was removed meanwhile.
+   */
   resumeSession: (
     account: SessionAccount,
     isSwitchingAccounts?: boolean,
-  ) => Promise<void>
+  ) => Promise<boolean> // northsky
   removeAccount: (account: SessionAccount) => void
   /**
    * Calls `getSession` and patches the email fields of the current account.

@@ -28,7 +28,8 @@ export function useAccountSwitcher() {
       }
       try {
         setPendingDid(account.did)
-        if (account.accessJwt) {
+        if (account.accessJwt || account.isOauthSession) {
+          // northsky: OAuth accounts hold no JWT
           if (IS_WEB) {
             // We're switching accounts, which remounts the entire app.
             // On mobile, this gets us Home, but on the web we also need reset the URL.
@@ -37,9 +38,12 @@ export function useAccountSwitcher() {
             // So we change the URL ourselves. The navigator will pick it up on remount.
             history.pushState(null, '', '/')
           }
-          await resumeSession(account, true)
-          ax.metric('account:loggedIn', {logContext, withPassword: false})
-          Toast.show(_(msg`Signed in as @${account.handle}`))
+          const switched = await resumeSession(account, true)
+          // northsky: a superseded or removed account is not a sign-in
+          if (switched) {
+            ax.metric('account:loggedIn', {logContext, withPassword: false})
+            Toast.show(_(msg`Signed in as @${account.handle}`))
+          }
         } else {
           requestSwitchToAccount({requestedAccount: account.did})
           Toast.show(_(msg`Please sign in as @${account.handle}`), {

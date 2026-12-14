@@ -10,12 +10,14 @@ import {type SessionAccount, useSession} from '#/state/session'
 import {useLoggedOutView} from '#/state/shell/logged-out'
 import {LoggedOutLayout} from '#/view/com/util/layouts/LoggedOutLayout'
 import {ForgotPasswordForm} from '#/screens/Login/ForgotPasswordForm'
-import {LoginForm} from '#/screens/Login/LoginForm'
 import {PasswordUpdatedForm} from '#/screens/Login/PasswordUpdatedForm'
 import {SetNewPasswordForm} from '#/screens/Login/SetNewPasswordForm'
 import {atoms as a, native} from '#/alf'
 import {ScreenTransition} from '#/components/ScreenTransition'
 import {useAnalytics} from '#/analytics'
+import {IS_WEB} from '#/env' // northsky: web-only sign-in text
+import {SignInForm} from '#/features/oauth/components/SignInForm' // northsky: OAuth sign-in on web, the upstream form elsewhere
+import {peekSignInNotice} from '#/features/oauth/notice' // northsky
 import {ChooseAccountForm} from './ChooseAccountForm'
 import * as AuthLayout from './components/AuthLayout'
 import {AuthLayoutNavigationContext} from './components/AuthLayout/context'
@@ -61,7 +63,7 @@ export const Login = ({
     requestedAccount?.handle || '',
   )
   const [currentForm, setCurrentForm] = useState<Forms>(
-    requestedAccount
+    requestedAccount || peekSignInNotice() // northsky: a notice is shown on the form
       ? Forms.Login
       : accounts.length
         ? Forms.ChooseAccount
@@ -141,11 +143,14 @@ export const Login = ({
   switch (currentForm) {
     case Forms.Login:
       title = l`Sign in`
-      description = l`Enter your username and password`
+      // northsky: the web form starts with OAuth, not a password
+      description = IS_WEB
+        ? l`Sign in to your account`
+        : l`Enter your username and password`
       goBack = () =>
         accounts.length ? gotoForm(Forms.ChooseAccount) : handlePressBack()
       content = (
-        <LoginForm
+        <SignInForm
           error={error}
           serviceUrl={serviceUrl}
           serviceDescription={serviceDescription}

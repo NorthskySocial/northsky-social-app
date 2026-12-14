@@ -22,6 +22,18 @@ import {
   MediaFallbackContext,
   useAccountMediaSession,
 } from '#/features/mediaFallback/context'
+// northsky: OAuth sessions (web); the native build gets inert stand-ins
+import {
+  hasStoredSession,
+  isUnclaimedOAuthSession,
+} from '#/features/oauth/account'
+import {OAuthSessionGoneError} from '#/features/oauth/errors'
+import {
+  createOAuthSessionBundle,
+  refreshOAuthAccount,
+  resumeOAuthSessionBundle,
+  revokeOAuthSession,
+} from '#/features/oauth/session'
 import {com} from '#/lexicons'
 import {emitSessionDropped} from '../events'
 import {getPublicAppviewClient} from './clients'
@@ -30,10 +42,12 @@ import {pickExpiryRescueCandidate} from './expiry-rescue'
 import {type Action, getInitialState, reducer, type State} from './reducer'
 import {
   type AtpSessionEvent,
+  type AuthSessionBundle, // northsky
   createSessionBundleAndLogin,
   createSessionBundleAndResume,
   createSessionBundleFromStoredAccount,
   disposeBundle,
+  isPasswordSessionBundle, // northsky
   type PublicSessionBundle,
   type SessionBundle,
   sessionDataToSessionAccount,
@@ -68,9 +82,10 @@ const StateContext = createContext<SessionStateContext>({
 StateContext.displayName = 'SessionStateContext'
 
 /** Active account bundle, or the public bundle when logged out. */
-const BundleContext = createContext<SessionBundle | PublicSessionBundle | null>(
-  null,
-)
+// northsky: or an OAuth bundle
+const BundleContext = createContext<
+  AuthSessionBundle | PublicSessionBundle | null
+>(null)
 BundleContext.displayName = 'SessionBundleContext'
 
 const ApiContext = createContext<SessionApiContext>({
@@ -78,7 +93,7 @@ const ApiContext = createContext<SessionApiContext>({
   login: async () => {},
   logoutCurrentAccount: () => {},
   logoutEveryAccount: () => {},
-  resumeSession: async () => {},
+  resumeSession: () => Promise.resolve(false), // northsky
   removeAccount: () => {},
   partialRefreshSession: async () => {},
   refreshSession: () => Promise.resolve(undefined),
@@ -147,7 +162,7 @@ export function Provider({children}: React.PropsWithChildren<{}>) {
    */
   const onSessionChangeRef = useRef<
     | ((
-        bundle: SessionBundle,
+        bundle: AuthSessionBundle, // northsky: or an OAuth bundle
         accountDid: string,
         sessionEvent: AtpSessionEvent,
         sessionData?: SessionData,
@@ -157,7 +172,7 @@ export function Provider({children}: React.PropsWithChildren<{}>) {
 
   const onSessionChange = useCallback(
     (
-      bundle: SessionBundle,
+      bundle: AuthSessionBundle, // northsky: or an OAuth bundle
       accountDid: string,
       sessionEvent: AtpSessionEvent,
       sessionData?: SessionData,
@@ -312,14 +327,25 @@ export function Provider({children}: React.PropsWithChildren<{}>) {
     async (params, logContext) => {
       addSessionDebugLog({type: 'method:start', method: 'login'})
       const signal = cancelPendingTask()
-      const {bundle, account} = await createSessionBundleAndLogin(
-        params,
-        onSessionChange,
-      )
+      // northsky: an OAuth callback hands over a session instead of a password
+      const {bundle, account} = await (params.oauthSession
+        ? createOAuthSessionBundle(
+            params.oauthSession,
+            onSessionChange,
+            'login',
+          )
+        : createSessionBundleAndLogin(params, onSessionChange))
 
       if (signal.aborted) {
         // The factory returns an armed bundle, so a superseded login must dispose it.
         disposeBundle(bundle)
+        // northsky: and a superseded OAuth login must not leave its session behind
+        if (
+          params.oauthSession &&
+          isUnclaimedOAuthSession(account.did, store.getState().accounts)
+        ) {
+          void revokeOAuthSession(account.did)
+        }
         return
       }
       store.dispatch({
@@ -329,7 +355,7 @@ export function Provider({children}: React.PropsWithChildren<{}>) {
       })
       ax.metric(
         'account:loggedIn',
-        {logContext, withPassword: true},
+        {logContext, withPassword: !params.oauthSession}, // northsky
         {session: utils.accountToSessionMetadata(account)},
       )
       addSessionDebugLog({
@@ -415,15 +441,29 @@ export function Provider({children}: React.PropsWithChildren<{}>) {
         account: redactAccount(storedAccount),
       })
       const signal = cancelPendingTask()
-      const {bundle, account} = await createSessionBundleAndResume(
-        storedAccount,
-        onSessionChange,
-      )
+      // northsky: OAuth accounts resume from the OAuth store, not from JWTs
+      let resumed
+      try {
+        resumed = await (storedAccount.isOauthSession
+          ? resumeOAuthSessionBundle(storedAccount, onSessionChange)
+          : createSessionBundleAndResume(storedAccount, onSessionChange))
+      } catch (e) {
+        // northsky: a dead OAuth session must show the account as signed out,
+        // unless a newer sign-in superseded this resume and owns the marker
+        if (e instanceof OAuthSessionGoneError && !signal.aborted) {
+          store.dispatch({
+            type: 'oauth-session-missing',
+            accountDid: storedAccount.did,
+          })
+        }
+        throw e
+      }
+      const {bundle, account} = resumed
 
       if (signal.aborted) {
         // The factory returns an armed bundle, so a superseded resume must dispose it.
         disposeBundle(bundle)
-        return
+        return false // northsky
       }
       /*
        * A cross-tab logout may clear or remove the account while resume is in
@@ -432,9 +472,10 @@ export function Provider({children}: React.PropsWithChildren<{}>) {
        */
       const latest = store.getState()
       const latestEntry = latest.accounts.find(a => a.did === account.did)
-      if (!latestEntry || !latestEntry.refreshJwt) {
+      if (!latestEntry || !hasStoredSession(latestEntry)) {
+        // northsky
         disposeBundle(bundle)
-        return
+        return false // northsky
       }
       store.dispatch({
         type: 'switched-to-account',
@@ -450,6 +491,7 @@ export function Provider({children}: React.PropsWithChildren<{}>) {
         // reset onboarding flow on switch account
         onboardingDispatch({type: 'skip'})
       }
+      return true // northsky
     },
     [store, onSessionChange, cancelPendingTask, onboardingDispatch],
   )
@@ -512,8 +554,24 @@ export function Provider({children}: React.PropsWithChildren<{}>) {
     SessionApiContext['refreshSession']
   >(async () => {
     const bundle = store.getState().currentBundleState.bundle as unknown as
-      SessionBundle | PublicSessionBundle
+      AuthSessionBundle | PublicSessionBundle
     if (!bundle.session) return undefined // logged out: nothing to refresh
+    // northsky: an OAuth session refreshes its token and re-reads the account
+    if (!isPasswordSessionBundle(bundle)) {
+      const account = await refreshOAuthAccount(bundle)
+      if (
+        (store.getState().currentBundleState.bundle as unknown) !==
+        (bundle as unknown)
+      ) {
+        throw new Error('The session changed while it was being refreshed')
+      }
+      store.dispatch({
+        type: 'switched-to-account',
+        newBundle: bundle,
+        newAccount: account,
+      })
+      return account
+    }
     const before = bundle.session.session
     const after = await bundle.session.refresh()
     if (after === before) {
@@ -579,16 +637,19 @@ export function Provider({children}: React.PropsWithChildren<{}>) {
        * Cancel pending work when another tab logs out the account this tab
        * considers current. Do not cancel unrelated work between logged-out tabs.
        */
-      const syncedDid = syncedAccount?.refreshJwt
-        ? syncedAccount.did
-        : undefined
+      // northsky: an OAuth account counts as signed in without a refresh token
+      const syncedDid =
+        syncedAccount && hasStoredSession(syncedAccount)
+          ? syncedAccount.did
+          : undefined
       if (
         syncedDid === undefined &&
         state.currentBundleState.did !== undefined
       ) {
         cancelPendingTask()
       }
-      if (syncedAccount && syncedAccount.refreshJwt) {
+      if (syncedAccount && hasStoredSession(syncedAccount)) {
+        // northsky
         if (syncedAccount.did !== state.currentBundleState.did) {
           // The leader refreshes before broadcasting, so followers receive fresh tokens.
           void resumeSession(syncedAccount)
@@ -599,6 +660,20 @@ export function Provider({children}: React.PropsWithChildren<{}>) {
            */
           const prevBundle = state.currentBundleState.bundle as unknown as
             SessionBundle | PublicSessionBundle
+          /*
+           * northsky: tabs with OAuth sessions read the same IndexedDB store,
+           * so there is nothing to rebuild; only a change of session kind
+           * (password in one tab, OAuth in the other) needs a new bundle.
+           */
+          const liveIsOAuth =
+            !!prevBundle.session && !isPasswordSessionBundle(prevBundle)
+          if (!!syncedAccount.isOauthSession !== liveIsOAuth) {
+            void resumeSession(syncedAccount)
+            return
+          }
+          if (syncedAccount.isOauthSession) {
+            return
+          }
           // Avoid replacing the live bundle for an unrelated account update.
           const live =
             prevBundle.session && !prevBundle.session.destroyed
@@ -687,7 +762,7 @@ export function Provider({children}: React.PropsWithChildren<{}>) {
   )
 
   const bundle = state.currentBundleState.bundle as unknown as
-    SessionBundle | PublicSessionBundle
+    AuthSessionBundle | PublicSessionBundle // northsky: or an OAuth bundle
 
   useEffect(() => {
     if (!__DEV__ || !IS_WEB) return

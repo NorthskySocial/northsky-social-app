@@ -12,6 +12,7 @@ import {prefetchAgeAssuranceServerData} from '#/ageAssurance/data'
 import {features} from '#/analytics'
 // northsky: appview routing per account service
 import {type AppView, resolveAppViewForService} from '#/brand/appview'
+import {type OAuthSessionBundle} from '#/features/oauth/types' // northsky
 import {
   buildAppviewClient,
   buildChatClient,
@@ -66,12 +67,23 @@ export type SessionBundle = {
   readonly service: URL
 }
 
+// northsky: a bundle over a password session or an OAuth session
+export type AuthSessionBundle = SessionBundle | OAuthSessionBundle
+
+// northsky: the password-only parts of the session layer narrow with this
+export function isPasswordSessionBundle(
+  bundle: AuthSessionBundle,
+): bundle is SessionBundle {
+  return bundle.session instanceof PasswordSession
+}
+
 /**
  * `PasswordSession` exposes no local (logout-free) destroy, so disposal is
  * implemented by disabling its injected fetch and hooks. Keep that lifecycle
  * state private and tied to bundle identity.
  */
-const bundleKillSwitches = new WeakMap<SessionBundle, () => void>()
+// northsky: also holds the kill switches of OAuth bundles
+const bundleKillSwitches = new WeakMap<AuthSessionBundle, () => void>()
 
 /**
  * Register the lifecycle closure used by {@link disposeBundle}.
@@ -81,7 +93,7 @@ const bundleKillSwitches = new WeakMap<SessionBundle, () => void>()
  * fetch, which the kill switch disables.
  */
 export function registerBundleKillSwitch(
-  bundle: SessionBundle,
+  bundle: AuthSessionBundle, // northsky: or an OAuth bundle
   kill: () => void,
 ) {
   bundleKillSwitches.set(bundle, kill)
@@ -129,7 +141,7 @@ export function buildBundle(
  * provider uses that payload for rotated tokens and expiry rescue.
  */
 export type OnSessionChange = (
-  bundle: SessionBundle,
+  bundle: AuthSessionBundle, // northsky: or an OAuth bundle
   did: string,
   event: AtpSessionEvent,
   sessionData?: SessionData,
@@ -469,9 +481,12 @@ export function sessionDataToSessionAccountOrThrow(
  * has no local destroy operation, so the registered lifecycle closure disables
  * its fetch and hooks instead.
  */
-export function disposeBundle(bundle: SessionBundle | PublicSessionBundle) {
+export function disposeBundle(
+  bundle: AuthSessionBundle | PublicSessionBundle, // northsky: or an OAuth bundle
+) {
   const session = bundle.session
-  if (!session || session.destroyed) {
+  // northsky: only password sessions can be destroyed underneath the bundle
+  if (!session || (session instanceof PasswordSession && session.destroyed)) {
     return
   }
   bundleKillSwitches.get(bundle)?.()

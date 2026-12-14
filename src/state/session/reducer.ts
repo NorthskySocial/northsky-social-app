@@ -1,5 +1,6 @@
 import {unregisterPushToken} from '#/lib/notifications/notifications'
 import {logger} from '#/lib/notifications/util'
+import {withOAuthAccountLifecycle} from '#/features/oauth/accountLifecycle' // northsky
 import {wrapSessionReducerForLogging} from './logging'
 import {createPublicSessionBundle} from './session-core'
 import {type AtpSessionEvent, type SessionAccount} from './types'
@@ -59,6 +60,11 @@ export type Action =
       type: 'partial-refresh-session'
       accountDid: string
       patch: Pick<SessionAccount, 'emailConfirmed' | 'emailAuthFactor'>
+    }
+  // northsky: the stored OAuth session is gone; see withOAuthAccountLifecycle
+  | {
+      type: 'oauth-session-missing'
+      accountDid: string
     }
 
 function createPublicBundleState(): BundleState {
@@ -261,7 +267,13 @@ let reducer = (state: State, action: Action): State => {
         needsPersist: true,
       }
     }
+    case 'oauth-session-missing': {
+      // northsky: handled by withOAuthAccountLifecycle
+      return state
+    }
   }
 }
+// northsky: clear the OAuth marker and revoke OAuth sessions on sign-out
+reducer = withOAuthAccountLifecycle(reducer)
 reducer = wrapSessionReducerForLogging(reducer)
 export {reducer}
