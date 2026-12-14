@@ -135,6 +135,31 @@ describe('RemoteAssertionKey', () => {
     })
   })
 
+  it('gives up on a Worker that stalls, with a plain error', async () => {
+    jest.useFakeTimers()
+    try {
+      const key = new RemoteAssertionKey(publicJwk, () => WORKER_URL)
+      mockFetch(
+        (_url, init) =>
+          new Promise<Response>((_resolve, reject) => {
+            init.signal?.addEventListener('abort', () =>
+              reject(new DOMException('aborted', 'AbortError')),
+            )
+          }),
+      )
+      const pending = key
+        .createJwt(header, claims as never)
+        .catch((e: unknown) => e)
+      await jest.advanceTimersByTimeAsync(10_000)
+      const error = await pending
+      expect((error as Error).message).toContain('timed out')
+      expect(error).not.toBeInstanceOf(TokenRefreshError)
+      expect(error).not.toBeInstanceOf(AuthMethodUnsatisfiableError)
+    } finally {
+      jest.useRealTimers()
+    }
+  })
+
   it('throws a plain error when no URL is configured, without calling fetch', async () => {
     const key = new RemoteAssertionKey(publicJwk, () => undefined)
     const fetchMock = mockFetch(() => json({jws: 'a.b.c'}))

@@ -9,6 +9,8 @@ import {JoseKey} from '@atproto/jwk-jose'
 import {type PublicJwk} from '../config'
 
 const MAX_DETAIL_LENGTH = 200
+/** Covers the whole exchange: connect, headers and body. */
+const ASSERTION_TIMEOUT_MS = 10_000
 
 /**
  * The confidential client's signing key. It holds only the PUBLIC JWK; the
@@ -55,33 +57,47 @@ export class RemoteAssertionKey extends JoseKey {
     const url = this.getAssertionUrl()
     if (!url) throw new Error('oauth: assertion URL is not configured')
 
-    let response: Response
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), ASSERTION_TIMEOUT_MS)
     try {
-      response = await fetch(url, {
-        method: 'POST',
-        headers: {'content-type': 'application/json'},
-        body: JSON.stringify({
-          iss: payload.iss,
-          sub: payload.sub,
-          aud: payload.aud,
-        }),
-      })
-    } catch {
-      throw new Error('oauth: assertion Worker unreachable')
+      let response: Response
+      try {
+        response = await fetch(url, {
+          method: 'POST',
+          headers: {'content-type': 'application/json'},
+          body: JSON.stringify({
+            iss: payload.iss,
+            sub: payload.sub,
+            aud: payload.aud,
+          }),
+          signal: controller.signal,
+        })
+      } catch {
+        throw new Error(
+          controller.signal.aborted
+            ? 'oauth: assertion Worker timed out'
+            : 'oauth: assertion Worker unreachable',
+        )
+      }
+      if (!response.ok) {
+        const detail = await response.text().catch(() => '')
+        throw new Error(
+          `oauth: assertion Worker answered ${response.status}${
+            detail ? `: ${detail.slice(0, MAX_DETAIL_LENGTH)}` : ''
+          }`,
+        )
+      }
+      const body = (await response.json().catch(() => undefined)) as
+        {jws?: unknown} | undefined
+      if (controller.signal.aborted) {
+        throw new Error('oauth: assertion Worker timed out')
+      }
+      if (typeof body?.jws !== 'string' || !body.jws) {
+        throw new Error('oauth: assertion Worker returned no jws')
+      }
+      return body.jws as SignedJwt
+    } finally {
+      clearTimeout(timer)
     }
-    if (!response.ok) {
-      const detail = await response.text().catch(() => '')
-      throw new Error(
-        `oauth: assertion Worker answered ${response.status}${
-          detail ? `: ${detail.slice(0, MAX_DETAIL_LENGTH)}` : ''
-        }`,
-      )
-    }
-    const body = (await response.json().catch(() => undefined)) as
-      {jws?: unknown} | undefined
-    if (typeof body?.jws !== 'string' || !body.jws) {
-      throw new Error('oauth: assertion Worker returned no jws')
-    }
-    return body.jws as SignedJwt
   }
 }
