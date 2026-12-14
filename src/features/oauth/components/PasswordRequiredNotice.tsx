@@ -6,6 +6,7 @@ import {useSession, useSessionApi} from '#/state/session'
 import {atoms as a, useTheme} from '#/alf'
 import {Button, ButtonText} from '#/components/Button'
 import {useDialogContext} from '#/components/Dialog'
+import * as Prompt from '#/components/Prompt'
 import {Text} from '#/components/Typography'
 import {pdsAccountPageUrl} from '../account'
 import {setSignInNotice} from '../notice'
@@ -57,8 +58,11 @@ function useCopy(action: PasswordRequiredAction): {
  */
 export function PasswordRequiredNotice({
   action,
+  inPrompt = false,
 }: {
   action: PasswordRequiredAction
+  /** Inside a `Prompt.Outer`, which labels the dialog by its title and body. */
+  inPrompt?: boolean
 }) {
   const {t: l} = useLingui()
   const t = useTheme()
@@ -87,10 +91,25 @@ export function PasswordRequiredNotice({
 
   return (
     <View testID="passwordRequiredNotice" style={[a.gap_md]}>
-      <Text style={[a.text_xl, a.font_semi_bold, a.leading_snug]}>{title}</Text>
-      <Text style={[a.text_md, a.leading_snug, t.atoms.text_contrast_medium]}>
-        {body}
-      </Text>
+      {inPrompt ? (
+        <>
+          <Prompt.TitleText style={[a.text_xl]}>{title}</Prompt.TitleText>
+          <Prompt.DescriptionText
+            style={[t.atoms.text_contrast_medium, a.pb_0]}>
+            {body}
+          </Prompt.DescriptionText>
+        </>
+      ) : (
+        <>
+          <Text style={[a.text_xl, a.font_semi_bold, a.leading_snug]}>
+            {title}
+          </Text>
+          <Text
+            style={[a.text_md, a.leading_snug, t.atoms.text_contrast_medium]}>
+            {body}
+          </Text>
+        </>
+      )}
       <View style={[a.gap_sm, a.pt_sm]}>
         {accountPage ? (
           <Button

@@ -63,7 +63,7 @@ export function DeleteAccountDialog({
     <Prompt.Outer control={control}>
       {currentAccount?.isOauthSession ? (
         // northsky: an OAuth session has no permission to delete the account
-        <PasswordRequiredNotice action="deleteAccount" />
+        <PasswordRequiredNotice action="deleteAccount" inPrompt />
       ) : (
         <DeleteAccountDialogInner
           control={control}
