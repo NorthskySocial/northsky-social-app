@@ -46,13 +46,13 @@ export type SessionApiContext = {
     logContext: Metrics['account:loggedOut']['logContext'],
   ) => void
   /**
-   * Resolves with whether the account became the current one. It is `false`
+   * northsky: resolves with whether the account became the current one. It is `false`
    * when the resume was superseded or the account was removed meanwhile.
    */
   resumeSession: (
     account: SessionAccount,
     isSwitchingAccounts?: boolean,
-  ) => Promise<boolean>
+  ) => Promise<boolean> // northsky
   removeAccount: (account: SessionAccount) => void
   /**
    * Calls `getSession` and patches the email fields of the current account.
