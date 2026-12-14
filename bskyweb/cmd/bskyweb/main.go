@@ -192,6 +192,14 @@ func run(args []string) {
 					Value:    "",
 					EnvVars:  []string{"STRIPE_PUBLISHABLE_KEY"},
 				},
+				// northsky: where the web app gets client assertions for OAuth sign-in
+				&cli.StringFlag{
+					Name:     "oauth-assertion-url",
+					Usage:    "https URL of the OAuth assertion Worker. OAuth sign-in is unavailable on the web app when empty",
+					Required: false,
+					Value:    "",
+					EnvVars:  []string{"OAUTH_ASSERTION_URL"},
+				},
 				&cli.StringFlag{
 					Name:     "stripe-portal-url",
 					Usage:    "Stripe customer portal login page. The Manage Subscription button is hidden when empty",

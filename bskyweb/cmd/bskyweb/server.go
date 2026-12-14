@@ -247,6 +247,8 @@ func serve(cctx *cli.Context) error {
 	renderer := NewRenderer("templates/", templateFS, debug)
 	// northsky: the app reads the donation config from the page
 	renderer.SetDonationConfig(donations.clientConfigLiteral())
+	// northsky: the web app reads the OAuth assertion URL from the page
+	renderer.SetOAuthConfig(oauthClientConfigLiteral(sanitizeAssertionURL(cctx.String("oauth-assertion-url"))))
 	e.Renderer = renderer
 	e.HTTPErrorHandler = server.errorHandler
 
@@ -361,6 +363,8 @@ func serve(cctx *cli.Context) error {
 
 	// default to permissive, but Disallow all if flag set
 	e.GET("/robots.txt", robotsHandler(staticRoot, robotsDisallowAll))
+	// northsky: the OAuth client metadata document is its client_id
+	e.GET("/oauth-client-metadata.json", oauthMetadataHandler(staticRoot))
 
 	e.GET("/iframe/*", echo.WrapHandler(staticHandler))
 	e.GET("/static/*", echo.WrapHandler(http.StripPrefix("/static/", staticHandler)), func(next echo.HandlerFunc) echo.HandlerFunc {

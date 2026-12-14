@@ -76,6 +76,14 @@ func (r *Renderer) SetDonationConfig(literal string) {
 	pongo2.Globals["donationConfig"] = literal
 }
 
+// northsky: SetOAuthConfig publishes the OAuth runtime config to every template. The web
+// app reads it from the page, so the Worker URL is deployment configuration and
+// not part of the bundle. An empty literal leaves OAuth sign-in unavailable.
+func (r *Renderer) SetOAuthConfig(literal string) {
+	r.TemplateSet.Globals["oauthConfig"] = literal
+	pongo2.Globals["oauthConfig"] = literal
+}
+
 func (r Renderer) Render(w io.Writer, name string, data any, c echo.Context) error {
 	// A new document load must revalidate both the app bundle and its gate snapshot.
 	// northsky: keep Cache-Control when an embed handler sets explicit cache headers
