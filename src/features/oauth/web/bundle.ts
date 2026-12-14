@@ -105,8 +105,11 @@ async function snapshotAccount(
   pdsClient: OAuthSessionBundle['pdsClient'],
   refreshToken: boolean,
 ): Promise<SessionAccount> {
-  const tokenInfo = await session.getTokenInfo(refreshToken)
+  if (refreshToken) await session.getTokenInfo(true)
   const data = await pdsClient.call(com.atproto.server.getSession, {})
+  // Read after the request: it may have refreshed the token and moved to
+  // another PDS, and the account data must pair with that audience.
+  const tokenInfo = await session.getTokenInfo(false)
   const service = new URL(session.serverMetadata.issuer).toString()
   // Fixed key order: the reducer compares accounts through JSON.stringify.
   return {
