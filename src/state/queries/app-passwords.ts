@@ -2,14 +2,17 @@ import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query'
 
 import {STALE} from '#/state/queries'
 import {com} from '#/lexicons'
-import {usePdsClient} from '../session'
+import {usePdsClient, useSession} from '../session' // northsky: useSession
 
 const RQKEY_ROOT = 'app-passwords'
 export const RQKEY = () => [RQKEY_ROOT]
 
 export function useAppPasswordsQuery() {
   const client = usePdsClient()
+  const {currentAccount} = useSession() // northsky
   return useQuery({
+    // northsky: an OAuth session has no permission to list app passwords
+    enabled: !currentAccount?.isOauthSession,
     staleTime: STALE.MINUTES.FIVE,
     queryKey: RQKEY(),
     queryFn: async () => {

@@ -34,7 +34,8 @@ export const ChooseAccountForm = ({
         // The session API isn't resilient to race conditions so let's just ignore this.
         return
       }
-      if (!account.accessJwt) {
+      if (!account.accessJwt && !account.isOauthSession) {
+        // northsky: OAuth accounts hold no JWT
         // Move to login form.
         onSelectAccount(account)
         return

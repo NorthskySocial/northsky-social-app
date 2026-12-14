@@ -3,6 +3,7 @@ import {createContext, useContext, useMemo, useState} from 'react'
 import {useSession} from '#/state/session'
 import {useActiveLanding} from '#/state/shell/landing'
 import {IS_WEB} from '#/env'
+import {peekSignInNotice} from '#/features/oauth/notice' // northsky
 
 type State = {
   showLoggedOut: boolean
@@ -74,9 +75,16 @@ export function Provider({children}: React.PropsWithChildren<{}>) {
     hasSession,
   )
 
+  /*
+   * northsky: a failed OAuth sign-in or an OAuth-only settings action leaves a
+   * notice for the sign-in screen, so open it (on that account if known)
+   */
+  const signInNotice = peekSignInNotice()
   const [state, setState] = useState<State>({
-    showLoggedOut: Boolean(requestedAccount),
-    requestedAccountSwitchTo: requestedAccount,
+    showLoggedOut: Boolean(requestedAccount) || Boolean(signInNotice),
+    requestedAccountSwitchTo:
+      requestedAccount ??
+      (signInNotice ? (signInNotice.did ?? 'none') : undefined),
   })
 
   const controls = useMemo<Controls>(

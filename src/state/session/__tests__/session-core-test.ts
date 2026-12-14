@@ -95,6 +95,7 @@ jest.mock('jwt-decode', () => ({
 import {BSKY_SERVICE} from '#/lib/constants'
 import {
   type AtpSessionEvent,
+  type AuthSessionBundle, // northsky
   buildBundle,
   createSessionBundleFromStoredAccount,
   disposeBundle,
@@ -410,15 +411,14 @@ describe('makeSessionHooks arm-latch + event mapping', () => {
   const fakeData = {} as SessionData
 
   function setup() {
-    const onSessionChange =
-      jest.fn<
-        (
-          bundle: SessionBundle,
-          did: string,
-          event: AtpSessionEvent,
-          sessionData?: SessionData,
-        ) => void
-      >()
+    const onSessionChange = jest.fn<
+      (
+        bundle: AuthSessionBundle, // northsky: OnSessionChange takes OAuth bundles too
+        did: string,
+        event: AtpSessionEvent,
+        sessionData?: SessionData,
+      ) => void
+    >()
     /* the hook only passes this through by identity; a stub bundle suffices */
     const bundle = {} as SessionBundle
     const hooks = makeSessionHooks({
@@ -510,7 +510,7 @@ describe('session-hook payload threading (pre-commit ordering)', () => {
     let refreshedAccountAtHookTime: SessionAccount | undefined
     const onSessionChange = jest.fn(
       (
-        _bundle: SessionBundle,
+        _bundle: AuthSessionBundle, // northsky
         _did: string,
         event: AtpSessionEvent,
         sessionData?: SessionData,
@@ -559,7 +559,7 @@ describe('session-hook payload threading (pre-commit ordering)', () => {
     let observedSessionData: SessionData | undefined
     const onSessionChange = jest.fn(
       (
-        _bundle: SessionBundle,
+        _bundle: AuthSessionBundle, // northsky
         _did: string,
         event: AtpSessionEvent,
         sessionData?: SessionData,
@@ -725,10 +725,13 @@ describe('PasswordSession lifecycle over mocked fetch', () => {
 describe('PasswordSession.refresh through armed hooks', () => {
   it('refresh() resolves updated data and the armed hooks dispatch exactly one update', async () => {
     const fetchMock = makeMockFetch()
-    const onSessionChange =
-      jest.fn<
-        (bundle: SessionBundle, did: string, event: AtpSessionEvent) => void
-      >()
+    const onSessionChange = jest.fn<
+      (
+        bundle: AuthSessionBundle, // northsky
+        did: string,
+        event: AtpSessionEvent,
+      ) => void
+    >()
     const bundle = {} as SessionBundle
     const hooks = makeSessionHooks({
       onSessionChange,

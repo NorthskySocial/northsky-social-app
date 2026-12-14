@@ -35,8 +35,10 @@ export function readLastActiveAccount() {
 export async function createTemporaryClientsAndResume(
   accounts: SessionAccount[],
 ): Promise<TemporaryPushClient[]> {
+  // northsky: OAuth accounts hold no JWTs to resume with
+  const resumable = accounts.filter(account => !account.isOauthSession)
   const settled = await Promise.allSettled(
-    accounts.map(async account => {
+    resumable.map(async account => {
       const session = await PasswordSession.resume(
         sessionAccountToSessionData(account),
         {fetch: networkAwareFetch},

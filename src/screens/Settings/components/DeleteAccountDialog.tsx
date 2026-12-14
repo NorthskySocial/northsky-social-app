@@ -29,6 +29,7 @@ import {Loader} from '#/components/Loader'
 import * as Prompt from '#/components/Prompt'
 import * as toast from '#/components/Toast'
 import {Span, Text} from '#/components/Typography'
+import {PasswordRequiredNotice} from '#/features/oauth/components/PasswordRequiredNotice' // northsky
 import {chat, com} from '#/lexicons'
 import {resetToTab} from '#/Navigation'
 
@@ -57,12 +58,18 @@ export function DeleteAccountDialog({
   control: DialogOuterProps['control']
   deactivateDialogControl: DialogOuterProps['control']
 }) {
+  const {currentAccount} = useSession() // northsky
   return (
     <Prompt.Outer control={control}>
-      <DeleteAccountDialogInner
-        control={control}
-        deactivateDialogControl={deactivateDialogControl}
-      />
+      {currentAccount?.isOauthSession ? (
+        // northsky: an OAuth session has no permission to delete the account
+        <PasswordRequiredNotice action="deleteAccount" />
+      ) : (
+        <DeleteAccountDialogInner
+          control={control}
+          deactivateDialogControl={deactivateDialogControl}
+        />
+      )}
     </Prompt.Outer>
   )
 }

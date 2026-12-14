@@ -1,3 +1,5 @@
+import {type OAuthSession} from '@atproto/oauth-client' // northsky
+
 import {type PersistedAccount} from '#/state/persisted'
 import {type Metrics} from '#/analytics/metrics'
 
@@ -32,6 +34,8 @@ export type SessionApiContext = {
       identifier: string
       password: string
       authFactorToken?: string | undefined
+      // northsky: sign in with an OAuth session instead of a password
+      oauthSession?: OAuthSession
     },
     logContext: Metrics['account:loggedIn']['logContext'],
   ) => Promise<void>

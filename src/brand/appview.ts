@@ -78,6 +78,16 @@ const APPVIEW_ROUTES = new Map<string, AppView>([
 ])
 
 /**
+ * Every appview an account can be routed to. The OAuth scope audit
+ * (`src/features/oauth/scopeCoverage.test.ts`) checks the granted audiences
+ * against this list, so adding a route here without extending the scope fails
+ * a test instead of failing users.
+ */
+export const KNOWN_APPVIEWS: readonly AppView[] = [
+  ...new Set([...APPVIEW_ROUTES.values(), FALLBACK_APPVIEW]),
+]
+
+/**
  * Resolve the appview for an account hosted at `serviceUrl`. Unknown,
  * unparseable, or missing hosts fall back to the Bluesky appview.
  */

@@ -26,6 +26,7 @@ import * as Layout from '#/components/Layout'
 import {Loader} from '#/components/Loader'
 import {Text} from '#/components/Typography'
 import {IS_WEB} from '#/env'
+import {PasswordRequiredNotice} from '#/features/oauth/components/PasswordRequiredNotice' // northsky
 import {com} from '#/lexicons'
 
 const COL_WIDTH = 400
@@ -133,17 +134,22 @@ export function Deactivated() {
             </Text>
 
             <View style={[a.gap_sm]}>
-              <Button
-                label={_(msg`Reactivate your account`)}
-                size="large"
-                variant="solid"
-                color="primary"
-                onPress={handleActivate}>
-                <ButtonText>
-                  <Trans>Yes, reactivate my account</Trans>
-                </ButtonText>
-                {pending && <ButtonIcon icon={Loader} position="right" />}
-              </Button>
+              {currentAccount?.isOauthSession ? (
+                // northsky: an OAuth session has no permission to reactivate
+                <PasswordRequiredNotice action="reactivateAccount" />
+              ) : (
+                <Button
+                  label={_(msg`Reactivate your account`)}
+                  size="large"
+                  variant="solid"
+                  color="primary"
+                  onPress={handleActivate}>
+                  <ButtonText>
+                    <Trans>Yes, reactivate my account</Trans>
+                  </ButtonText>
+                  {pending && <ButtonIcon icon={Loader} position="right" />}
+                </Button>
+              )}
               <Button
                 label={_(msg`Cancel reactivation and sign out`)}
                 size="large"
