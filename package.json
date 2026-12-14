@@ -113,8 +113,11 @@
   },
   "dependencies": {
     "@atproto/common-web": "0.5.10",
+    "@atproto/jwk-jose": "0.3.0",
+    "@atproto/jwk-webcrypto": "0.4.0",
     "@atproto/lex": "0.3.8",
     "@atproto/lex-password-session": "0.2.2",
+    "@atproto/oauth-client": "0.11.0",
     "@atproto/syntax": "0.7.5",
     "@bitdrift/react-native": "^0.6.8",
     "@braintree/sanitize-url": "^6.0.2",
