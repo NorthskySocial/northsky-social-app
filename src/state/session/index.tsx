@@ -93,7 +93,7 @@ const ApiContext = createContext<SessionApiContext>({
   login: async () => {},
   logoutCurrentAccount: () => {},
   logoutEveryAccount: () => {},
-  resumeSession: async () => {},
+  resumeSession: () => Promise.resolve(false),
   removeAccount: () => {},
   partialRefreshSession: async () => {},
   refreshSession: () => Promise.resolve(undefined),
@@ -463,7 +463,7 @@ export function Provider({children}: React.PropsWithChildren<{}>) {
       if (signal.aborted) {
         // The factory returns an armed bundle, so a superseded resume must dispose it.
         disposeBundle(bundle)
-        return
+        return false
       }
       /*
        * A cross-tab logout may clear or remove the account while resume is in
@@ -475,7 +475,7 @@ export function Provider({children}: React.PropsWithChildren<{}>) {
       if (!latestEntry || !hasStoredSession(latestEntry)) {
         // northsky
         disposeBundle(bundle)
-        return
+        return false
       }
       store.dispatch({
         type: 'switched-to-account',
@@ -491,6 +491,7 @@ export function Provider({children}: React.PropsWithChildren<{}>) {
         // reset onboarding flow on switch account
         onboardingDispatch({type: 'skip'})
       }
+      return true
     },
     [store, onSessionChange, cancelPendingTask, onboardingDispatch],
   )

@@ -45,10 +45,14 @@ export type SessionApiContext = {
   logoutEveryAccount: (
     logContext: Metrics['account:loggedOut']['logContext'],
   ) => void
+  /**
+   * Resolves with whether the account became the current one. It is `false`
+   * when the resume was superseded or the account was removed meanwhile.
+   */
   resumeSession: (
     account: SessionAccount,
     isSwitchingAccounts?: boolean,
-  ) => Promise<void>
+  ) => Promise<boolean>
   removeAccount: (account: SessionAccount) => void
   /**
    * Calls `getSession` and patches the email fields of the current account.

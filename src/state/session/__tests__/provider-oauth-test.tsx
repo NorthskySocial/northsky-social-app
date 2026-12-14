@@ -295,6 +295,39 @@ describe('resumeSession', () => {
     expect(persisted.accounts[0].isOauthSession).toBeUndefined()
   })
 
+  it('reports whether the resume switched accounts', async () => {
+    const oauth = oauthAccount()
+    mockPersisted.session = {accounts: [oauth], currentAccount: undefined}
+    const harness = renderProvider()
+    mockResumeOAuth.mockResolvedValueOnce({
+      bundle: makeBundle(oauth),
+      account: oauth,
+    })
+    let switched: boolean | undefined
+    await act(async () => {
+      switched = await harness.api.resumeSession(oauth, true)
+    })
+    expect(switched).toBe(true)
+
+    let resolveResume!: (value: unknown) => void
+    mockResumeOAuth.mockReturnValueOnce(
+      new Promise(resolve => {
+        resolveResume = resolve
+      }),
+    )
+    let superseded!: Promise<boolean>
+    await act(async () => {
+      superseded = harness.api.resumeSession(oauth, true)
+      await Promise.resolve()
+    })
+    await loginWithOAuth(harness)
+    await act(async () => {
+      resolveResume({bundle: makeBundle(oauth), account: oauth})
+      switched = await superseded
+    })
+    expect(switched).toBe(false)
+  })
+
   it('keeps the replacement session marker when a superseded resume fails', async () => {
     const oauth = oauthAccount()
     mockPersisted.session = {accounts: [oauth], currentAccount: oauth}

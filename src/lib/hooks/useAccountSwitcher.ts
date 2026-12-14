@@ -38,9 +38,12 @@ export function useAccountSwitcher() {
             // So we change the URL ourselves. The navigator will pick it up on remount.
             history.pushState(null, '', '/')
           }
-          await resumeSession(account, true)
-          ax.metric('account:loggedIn', {logContext, withPassword: false})
-          Toast.show(_(msg`Signed in as @${account.handle}`))
+          const switched = await resumeSession(account, true)
+          // northsky: a superseded or removed account is not a sign-in
+          if (switched) {
+            ax.metric('account:loggedIn', {logContext, withPassword: false})
+            Toast.show(_(msg`Signed in as @${account.handle}`))
+          }
         } else {
           requestSwitchToAccount({requestedAccount: account.did})
           Toast.show(_(msg`Please sign in as @${account.handle}`), {

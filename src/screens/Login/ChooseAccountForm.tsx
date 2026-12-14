@@ -47,12 +47,15 @@ export const ChooseAccountForm = ({
       }
       try {
         setPendingDid(account.did)
-        await resumeSession(account, true)
-        ax.metric('account:loggedIn', {
-          logContext: 'ChooseAccountForm',
-          withPassword: false,
-        })
-        Toast.show(l`Signed in as @${account.handle}`)
+        const switched = await resumeSession(account, true)
+        // northsky: a superseded or removed account is not a sign-in
+        if (switched) {
+          ax.metric('account:loggedIn', {
+            logContext: 'ChooseAccountForm',
+            withPassword: false,
+          })
+          Toast.show(l`Signed in as @${account.handle}`)
+        }
       } catch (err) {
         logger.warn('choose account: initSession failed', {
           message: err instanceof Error ? err.message : String(err),
