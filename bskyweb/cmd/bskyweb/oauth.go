@@ -43,6 +43,9 @@ func oauthClientConfigLiteral(assertionURL string) string {
 	return string(encoded)
 }
 
+// oauthMetadataPath is the client_id URL path of the OAuth client metadata.
+const oauthMetadataPath = "/oauth-client-metadata.json"
+
 // oauthMetadataHandler serves the OAuth client metadata document. The
 // authorization server fetches it as the client_id, so it must be reachable
 // without any other route in front of it. It is generated from the app's

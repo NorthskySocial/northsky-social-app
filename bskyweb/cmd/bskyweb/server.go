@@ -289,13 +289,20 @@ func serve(cctx *cli.Context) error {
 
 	// optional password gating of entire web interface
 	if basicAuthPassword != "" {
-		e.Use(middleware.BasicAuth(func(username, password string, c echo.Context) (bool, error) {
-			// Be careful to use constant time comparison to prevent timing attacks
-			if subtle.ConstantTimeCompare([]byte(username), []byte("admin")) == 1 &&
-				subtle.ConstantTimeCompare([]byte(password), []byte(basicAuthPassword)) == 1 {
-				return true, nil
-			}
-			return false, nil
+		e.Use(middleware.BasicAuthWithConfig(middleware.BasicAuthConfig{
+			// northsky: the authorization server fetches the client metadata
+			// document without credentials
+			Skipper: func(c echo.Context) bool {
+				return c.Request().URL.Path == oauthMetadataPath
+			},
+			Validator: func(username, password string, c echo.Context) (bool, error) {
+				// Be careful to use constant time comparison to prevent timing attacks
+				if subtle.ConstantTimeCompare([]byte(username), []byte("admin")) == 1 &&
+					subtle.ConstantTimeCompare([]byte(password), []byte(basicAuthPassword)) == 1 {
+					return true, nil
+				}
+				return false, nil
+			},
 		}))
 	}
 
@@ -364,7 +371,7 @@ func serve(cctx *cli.Context) error {
 	// default to permissive, but Disallow all if flag set
 	e.GET("/robots.txt", robotsHandler(staticRoot, robotsDisallowAll))
 	// northsky: the OAuth client metadata document is its client_id
-	e.GET("/oauth-client-metadata.json", oauthMetadataHandler(staticRoot))
+	e.GET(oauthMetadataPath, oauthMetadataHandler(staticRoot))
 
 	e.GET("/iframe/*", echo.WrapHandler(staticHandler))
 	e.GET("/static/*", echo.WrapHandler(http.StripPrefix("/static/", staticHandler)), func(next echo.HandlerFunc) echo.HandlerFunc {
