@@ -66,5 +66,11 @@ for (const jwk of [publicJwk, privateJwk]) {
   jwk.use = 'sig'
 }
 
+// The private key goes out first: if the reader is gone, the existing public
+// JWKS stays in place and the rotation can be rerun.
+await new Promise((resolve, reject) => {
+  process.stdout.write(`${JSON.stringify(privateJwk)}\n`, error =>
+    error ? reject(error) : resolve(undefined),
+  )
+})
 writeFileSync(outFile, `${JSON.stringify({keys: [publicJwk]}, null, 2)}\n`)
-process.stdout.write(`${JSON.stringify(privateJwk)}\n`)
