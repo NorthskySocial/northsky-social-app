@@ -17,6 +17,9 @@ jest.mock('#/state/session', () => ({
   useSessionApi: () => ({logoutCurrentAccount: jest.fn()}),
 }))
 jest.mock('#/logger', () => ({logger: {error: jest.fn()}}))
+jest.mock('#/features/oauth/components/PasswordRequiredNotice', () => ({
+  PasswordRequiredNotice: () => null,
+}))
 jest.mock('#/alf', () => ({
   atoms: new Proxy({}, {get: () => ({})}),
   android: () => ({}),
