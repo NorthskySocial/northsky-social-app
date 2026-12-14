@@ -77,12 +77,12 @@ that every audience the app can select is covered: both routed appviews, the
 search and transfer endpoints, chat, reports and appeals, the moderation inbox,
 feed feedback, video upload, and the custom record collections.
 
+The Atmosphere screens' `app.bsky.unspecced.getAtmosphere*` methods and
+`com.atproto.label.queryLabels` (Slingshot quote recovery) are granted per
+routed appview, because `app.bsky.authFullApp` does not include them.
+
 Known method-level gaps, logged when they happen and not worked around:
 
-- The five `app.bsky.unspecced.getAtmosphere*` methods (Atmosphere screens) are
-  not in `app.bsky.authFullApp`.
-- `com.atproto.label.queryLabels` through the routed appview (Slingshot quote
-  recovery) has no scope entry; recovered quotes do not render.
 - Development and e2e proxy overrides (`EXPO_PUBLIC_*_PROXY_DID`) select
   audiences outside the scope.
 - Push registration (`#bsky_notif`) and age assurance start are not covered;

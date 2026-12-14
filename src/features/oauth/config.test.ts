@@ -19,7 +19,7 @@ const publicKey = {
 describe('scope', () => {
   it('is the entries joined by single spaces', () => {
     expect(OAUTH_SCOPE.split(' ')).toEqual([...OAUTH_SCOPE_ENTRIES])
-    expect(OAUTH_SCOPE_ENTRIES).toHaveLength(20)
+    expect(OAUTH_SCOPE_ENTRIES).toHaveLength(24)
     expect(OAUTH_SCOPE.startsWith('atproto ')).toBe(true)
   })
 
