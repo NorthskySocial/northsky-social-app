@@ -46,6 +46,12 @@ func oauthClientConfigLiteral(assertionURL string) string {
 // oauthMetadataPath is the client_id URL path of the OAuth client metadata.
 const oauthMetadataPath = "/oauth-client-metadata.json"
 
+// skipsBasicAuth reports whether a request is exempt from the password gate:
+// only the exact client metadata path.
+func skipsBasicAuth(c echo.Context) bool {
+	return c.Request().URL.Path == oauthMetadataPath
+}
+
 // oauthMetadataHandler serves the OAuth client metadata document. The
 // authorization server fetches it as the client_id, so it must be reachable
 // without any other route in front of it. It is generated from the app's

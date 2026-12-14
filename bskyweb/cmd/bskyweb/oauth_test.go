@@ -130,3 +130,19 @@ func TestRenderBase_OAuthConfigBeforeAppScripts(t *testing.T) {
 		t.Error("the rendered page does not carry the OAuth config")
 	}
 }
+
+func TestSkipsBasicAuthOnlyForClientMetadata(t *testing.T) {
+	e := echo.New()
+	for path, want := range map[string]bool{
+		"/oauth-client-metadata.json":       true,
+		"/oauth-client-metadata.json/extra": false,
+		"/oauth-client-metadata.jsonx":      false,
+		"/":                                 false,
+		"/profile/alice.test":               false,
+	} {
+		c := e.NewContext(httptest.NewRequest(http.MethodGet, path, nil), httptest.NewRecorder())
+		if got := skipsBasicAuth(c); got != want {
+			t.Errorf("skipsBasicAuth(%q) = %v, want %v", path, got, want)
+		}
+	}
+}

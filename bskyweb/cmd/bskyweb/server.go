@@ -292,9 +292,7 @@ func serve(cctx *cli.Context) error {
 		e.Use(middleware.BasicAuthWithConfig(middleware.BasicAuthConfig{
 			// northsky: the authorization server fetches the client metadata
 			// document without credentials
-			Skipper: func(c echo.Context) bool {
-				return c.Request().URL.Path == oauthMetadataPath
-			},
+			Skipper: skipsBasicAuth,
 			Validator: func(username, password string, c echo.Context) (bool, error) {
 				// Be careful to use constant time comparison to prevent timing attacks
 				if subtle.ConstantTimeCompare([]byte(username), []byte("admin")) == 1 &&
