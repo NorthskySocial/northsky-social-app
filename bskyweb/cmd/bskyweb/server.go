@@ -30,7 +30,6 @@ import (
 	"github.com/bluesky-social/indigo/util/cliutil"
 	"github.com/bluesky-social/indigo/xrpc"
 	"github.com/bluesky-social/social-app/bskyweb"
-	"github.com/bluesky-social/social-app/bskyweb/appview" // northsky: AppView cache and fallback
 
 	"github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
@@ -53,6 +52,7 @@ type Server struct {
 	metricsHttpd *http.Server
 	xrpcc        *xrpc.Client
 	chatXrpcc    *xrpc.Client
+	previewXrpcc *xrpc.Client // northsky: nil unless a preview AppView is set; use previewClient()
 	cfg          *Config
 
 	ipccClient   http.Client
@@ -140,24 +140,11 @@ func serve(cctx *cli.Context) error {
 
 	// create a new session (no auth)
 	// northsky: cache GET responses, coalesce concurrent hits, and fail over on 429/5xx
-	_, fallbackEnvSet := os.LookupEnv("ATP_FALLBACK_APPVIEW_HOST")
-	fallbackAppviewHost := appview.ResolveFallbackHost(
-		appviewHost,
-		cctx.String("fallback-appview-host"),
-		cctx.IsSet("fallback-appview-host") || fallbackEnvSet,
-	)
-	xrpcHTTPClient := cliutil.NewHttpClient()
-	xrpcHTTPClient.Transport = appview.NewTransport(appview.Options{
-		Base:         xrpcHTTPClient.Transport,
-		FallbackHost: fallbackAppviewHost,
-		CacheTTL:     cctx.Duration("appview-cache-ttl"),
-		OnFallback: func(reason string, target *url.URL) {
-			log.Warnf("appview request failed (%s); falling back to %s", reason, target.Host)
-		},
-	})
-	xrpcc := &xrpc.Client{
-		Client: xrpcHTTPClient,
-		Host:   appviewHost,
+	xrpcc := newAppviewClient(cctx, appviewHost)
+	// northsky: optional dedicated AppView for link preview metadata
+	var previewXrpcc *xrpc.Client
+	if previewHost := cctx.String("preview-appview-host"); previewHost != "" {
+		previewXrpcc = newAppviewClient(cctx, previewHost)
 	}
 
 	// optional client for the chat appview, used by /chat/<code> for OG previews.
@@ -192,9 +179,10 @@ func serve(cctx *cli.Context) error {
 	// server
 	//
 	server := &Server{
-		echo:      e,
-		xrpcc:     xrpcc,
-		chatXrpcc: chatXrpcc,
+		echo:         e,
+		xrpcc:        xrpcc,
+		chatXrpcc:    chatXrpcc,
+		previewXrpcc: previewXrpcc, // northsky
 		cfg: &Config{
 			debug:         debug,
 			httpAddress:   httpAddress,
@@ -746,7 +734,7 @@ func (srv *Server) WebPost(c echo.Context) error {
 	// up to the root in nearly all threads, letting isPartOf resolve from this
 	// response without a separate FeedGetPosts call.
 	uri := fmt.Sprintf("at://%s/app.bsky.feed.post/%s", identifier, rkey)
-	tpv, err := appbsky.FeedGetPostThread(ctx, srv.xrpcc, 1, 80, uri)
+	tpv, err := appbsky.FeedGetPostThread(ctx, srv.previewClient(), 1, 80, uri)
 	if err != nil {
 		log.Warnf("failed to fetch post: %s\t%v", uri, err)
 		return c.Render(http.StatusOK, "post.html", data)
@@ -825,7 +813,7 @@ func (srv *Server) WebPost(c echo.Context) error {
 			isPartOfURL = bskyPostURLFromATURI(rootPost.Author.Handle, rootURI)
 		} else {
 			pctx, cancel := context.WithTimeout(ctx, 1*time.Second)
-			if posts, perr := appbsky.FeedGetPosts(pctx, srv.xrpcc, []string{rootURI}); perr != nil {
+			if posts, perr := appbsky.FeedGetPosts(pctx, srv.previewClient(), []string{rootURI}); perr != nil {
 				log.Warnf("failed to resolve thread root post for isPartOf: %s\t%v", rootURI, perr)
 			} else if len(posts.Posts) > 0 && posts.Posts[0].Author != nil {
 				// Handle-form only (no DID fallback): isPartOf must match the
@@ -868,7 +856,7 @@ func (srv *Server) WebStarterPack(c echo.Context) error {
 	}
 	identifier := handleOrDID.Normalize().String()
 	starterPackURI := fmt.Sprintf("at://%s/app.bsky.graph.starterpack/%s", identifier, rkey)
-	spv, err := appbsky.GraphGetStarterPack(ctx, srv.xrpcc, starterPackURI)
+	spv, err := appbsky.GraphGetStarterPack(ctx, srv.previewClient(), starterPackURI)
 	if err != nil {
 		log.Errorf("failed to fetch starter pack view for: %s\t%v", starterPackURI, err)
 		return c.Render(http.StatusOK, "starterpack.html", data)
@@ -974,7 +962,7 @@ func (srv *Server) WebProfile(c echo.Context) error {
 	}
 	identifier := handleOrDID.Normalize().String()
 
-	pv, err := appbsky.ActorGetProfile(ctx, srv.xrpcc, identifier)
+	pv, err := appbsky.ActorGetProfile(ctx, srv.previewClient(), identifier)
 	if err != nil {
 		log.Warnf("failed to fetch profile for: %s\t%v", identifier, err)
 		return c.Render(http.StatusOK, "profile.html", data)
@@ -1002,7 +990,7 @@ func (srv *Server) WebProfile(c echo.Context) error {
 	var recentPosts []*appbsky.FeedDefs_PostView
 	if unauthedViewingOkay {
 		if feedFilter, includeFeed := profileAuthorFeedFilter(tab); includeFeed {
-			af, err := appbsky.FeedGetAuthorFeed(ctx, srv.xrpcc, pv.Did, "", feedFilter, false, authorFeedFetchLimit)
+			af, err := appbsky.FeedGetAuthorFeed(ctx, srv.previewClient(), pv.Did, "", feedFilter, false, authorFeedFetchLimit)
 			if err != nil {
 				log.Warnf("failed to fetch author feed for: %s\t%v", pv.Did, err)
 			} else {
@@ -1059,7 +1047,7 @@ func (srv *Server) WebFeed(c echo.Context) error {
 	identifier := handleOrDID.Normalize().String()
 
 	// requires two fetches: first fetch profile to get DID
-	pv, err := appbsky.ActorGetProfile(ctx, srv.xrpcc, identifier)
+	pv, err := appbsky.ActorGetProfile(ctx, srv.previewClient(), identifier)
 	if err != nil {
 		log.Warnf("failed to fetch profile for: %s\t%v", identifier, err)
 		return c.Render(http.StatusOK, "feed.html", data)
@@ -1074,7 +1062,7 @@ func (srv *Server) WebFeed(c echo.Context) error {
 
 	// then fetch the feed generator
 	feedURI := fmt.Sprintf("at://%s/app.bsky.feed.generator/%s", did, rkey)
-	fgv, err := appbsky.FeedGetFeedGenerator(ctx, srv.xrpcc, feedURI)
+	fgv, err := appbsky.FeedGetFeedGenerator(ctx, srv.previewClient(), feedURI)
 	if err != nil {
 		log.Warnf("failed to fetch feed generator: %s\t%v", feedURI, err)
 		return c.Render(http.StatusOK, "feed.html", data)

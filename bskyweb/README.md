@@ -43,6 +43,21 @@ go build -o bskyweb ./cmd/bskyweb/
 The easiest way to configure the daemon is to copy `example.env` to `.env` and
 fill in auth values there.
 
+## Link preview AppView
+
+`bskyweb` looks up post, profile, feed, and starter pack pages on an AppView to
+fill in their link preview tags and structured data. It does this for people
+opening those pages as well as for unfurlers such as Discord.
+
+Set `ATP_PREVIEW_APPVIEW_HOST` to send only those lookups to a different AppView.
+If it is unset or empty, they use `ATP_APPVIEW_HOST`. RSS feeds and sitemaps
+always use `ATP_APPVIEW_HOST`, and neither variable changes the AppView the web
+app uses in the browser.
+
+`ATP_FALLBACK_APPVIEW_HOST` and `ATP_APPVIEW_CACHE_TTL` apply to both AppViews.
+Each has its own cache and rate-limit cooldown. The `embedr` service is
+configured separately; see [README.embed.md](README.embed.md).
+
 ## Web app statics: embedded and remote modes
 
 `bskyweb` serves the web app's build output (`static/_expo/`, `static/assets/`)
