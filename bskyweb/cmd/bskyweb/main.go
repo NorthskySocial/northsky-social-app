@@ -60,6 +60,13 @@ func run(args []string) {
 					// retain old PDS env var for easy transition
 					EnvVars: []string{"ATP_APPVIEW_HOST", "ATP_PDS_HOST"},
 				},
+				// northsky: allow a dedicated AppView for link preview metadata
+				&cli.StringFlag{
+					Name:     "preview-appview-host",
+					Usage:    "scheme, hostname, and port of the AppView for link preview metadata (defaults to appview-host)",
+					Required: false,
+					EnvVars:  []string{"ATP_PREVIEW_APPVIEW_HOST"},
+				},
 				// northsky: harden SSR embeds against AppView rate limits and outages
 				&cli.StringFlag{
 					Name:     "fallback-appview-host",
