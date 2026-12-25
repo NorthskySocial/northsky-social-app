@@ -1,8 +1,6 @@
 package main
 
 import (
-	"os"
-
 	_ "github.com/joho/godotenv/autoload"
 
 	"github.com/bluesky-social/social-app/bskyweb/appview" // northsky: AppView cache and fallback
@@ -18,11 +16,10 @@ func init() {
 }
 
 func main() {
-	run(os.Args)
+	newApp().RunAndExitOnError()
 }
 
-func run(args []string) {
-
+func newApp() *cli.App {
 	app := cli.App{
 		Name:  "embedr",
 		Usage: "web server for post embeds",
@@ -36,9 +33,9 @@ func run(args []string) {
 			Flags: []cli.Flag{
 				&cli.StringFlag{
 					Name:    "appview-host",
-					Usage:   "method, hostname, and port of PDS instance",
+					Usage:   "scheme, hostname, and port of the AppView",
 					Value:   "https://public.api.bsky.app",
-					EnvVars: []string{"ATP_APPVIEW_HOST"},
+					EnvVars: []string{"ATP_EMBED_APPVIEW_HOST", "ATP_APPVIEW_HOST"}, // northsky: allow a dedicated embed AppView
 				},
 				// northsky: harden oEmbed against AppView rate limits and outages
 				&cli.StringFlag{
@@ -79,5 +76,5 @@ func run(args []string) {
 			},
 		},
 	}
-	app.RunAndExitOnError()
+	return &app
 }

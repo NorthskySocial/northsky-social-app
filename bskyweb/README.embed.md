@@ -1,4 +1,13 @@
 
+## Configure the AppView host
+
+Set `ATP_EMBED_APPVIEW_HOST` on the `embedr` container to use a dedicated
+AppView for embeds. If the variable is unset, `embedr` uses `ATP_APPVIEW_HOST`.
+If both are unset, it uses `https://public.api.bsky.app`.
+
+The social app's `bskyweb` server uses `ATP_APPVIEW_HOST`. An explicit
+`embedr serve --appview-host` flag takes precedence over both environment variables.
+
 ## oEmbed
 
 <https://oembed.com/>
