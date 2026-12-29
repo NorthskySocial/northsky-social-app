@@ -21,6 +21,7 @@ import (
 	"github.com/bluesky-social/indigo/xrpc"
 	"github.com/bluesky-social/social-app/bskyweb"
 	"github.com/bluesky-social/social-app/bskyweb/appview" // northsky: AppView cache and fallback
+	"github.com/bluesky-social/social-app/bskyweb/brand"   // northsky
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 
 	"github.com/labstack/echo-contrib/echoprometheus"
@@ -67,8 +68,9 @@ func serve(cctx *cli.Context) error {
 		},
 	})
 	xrpcc := &xrpc.Client{
-		Client: xrpcHTTPClient,
-		Host:   appviewHost,
+		Client:    xrpcHTTPClient,
+		Host:      appviewHost,
+		UserAgent: &brand.UserAgent, // northsky
 	}
 
 	// httpd

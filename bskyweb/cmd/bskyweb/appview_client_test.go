@@ -1,7 +1,9 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
+	"flag"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -11,7 +13,28 @@ import (
 
 	"github.com/bluesky-social/indigo/xrpc"
 	"github.com/labstack/echo/v4"
+	"github.com/urfave/cli/v2"
 )
+
+// Without an explicit UserAgent, indigo sends "indigo/<revision>".
+func TestAppviewClientSendsNorthskyUserAgent(t *testing.T) {
+	var got string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got = r.UserAgent()
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{}`))
+	}))
+	defer server.Close()
+
+	client := newAppviewClient(cli.NewContext(nil, flag.NewFlagSet("test", flag.ContinueOnError), nil), server.URL)
+	var out map[string]any
+	if err := client.LexDo(context.Background(), xrpc.Query, "", "app.bsky.actor.getProfile", nil, nil, &out); err != nil {
+		t.Fatal(err)
+	}
+	if want := "Northsky Social"; got != want {
+		t.Errorf("User-Agent = %q, want %q", got, want)
+	}
+}
 
 type discardRenderer struct{}
 

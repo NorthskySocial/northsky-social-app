@@ -9,6 +9,7 @@ import (
 
 	"github.com/bluesky-social/gttp"
 	"github.com/bluesky-social/indigo/atproto/identity"
+	"github.com/bluesky-social/social-app/bskyweb/brand"
 )
 
 // errHandleRedirect is returned when a well-known lookup tries to redirect.
@@ -40,6 +41,7 @@ func newIdentityDirectory() *identity.CacheDirectory {
 	base := &identity.BaseDirectory{
 		PLCURL:     identity.DefaultPLCURL,
 		HTTPClient: *newHandleHTTPClient(),
+		UserAgent:  brand.UserAgent, // northsky
 		Resolver: net.Resolver{
 			Dial: func(ctx context.Context, network, address string) (net.Conn, error) {
 				d := net.Dialer{Timeout: 3 * time.Second}

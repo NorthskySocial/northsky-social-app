@@ -7,6 +7,7 @@ import (
 	"github.com/bluesky-social/indigo/util/cliutil"
 	"github.com/bluesky-social/indigo/xrpc"
 	"github.com/bluesky-social/social-app/bskyweb/appview"
+	"github.com/bluesky-social/social-app/bskyweb/brand"
 	"github.com/urfave/cli/v2"
 )
 
@@ -29,7 +30,7 @@ func newAppviewClient(cctx *cli.Context, host string) *xrpc.Client {
 			log.Warnf("appview request failed (%s) for %s; falling back to %s", reason, host, target.Host)
 		},
 	})
-	return &xrpc.Client{Client: client, Host: host}
+	return &xrpc.Client{Client: client, Host: host, UserAgent: &brand.UserAgent}
 }
 
 // previewClient returns the AppView client for the metadata rendered into post,
