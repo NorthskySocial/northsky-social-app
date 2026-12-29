@@ -31,7 +31,7 @@ func TestAppviewClientSendsNorthskyUserAgent(t *testing.T) {
 	if err := client.LexDo(context.Background(), xrpc.Query, "", "app.bsky.actor.getProfile", nil, nil, &out); err != nil {
 		t.Fatal(err)
 	}
-	if want := "Northsky Social"; got != want {
+	if want := "Northsky Social Embed Service"; got != want {
 		t.Errorf("User-Agent = %q, want %q", got, want)
 	}
 }
