@@ -280,6 +280,7 @@ func (srv *Server) stripeRequest(ctx context.Context, method, path string, body 
 	}
 	req.SetBasicAuth(srv.donations.secretKey, "")
 	req.Header.Set("Stripe-Version", stripeAPIVersion)
+	req.Header.Set("User-Agent", brand.UserAgent) // northsky
 	if body != nil {
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	}

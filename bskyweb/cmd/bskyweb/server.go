@@ -30,6 +30,7 @@ import (
 	"github.com/bluesky-social/indigo/util/cliutil"
 	"github.com/bluesky-social/indigo/xrpc"
 	"github.com/bluesky-social/social-app/bskyweb"
+	"github.com/bluesky-social/social-app/bskyweb/brand" // northsky
 
 	"github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
@@ -151,8 +152,9 @@ func serve(cctx *cli.Context) error {
 	var chatXrpcc *xrpc.Client
 	if chatHost != "" {
 		chatXrpcc = &xrpc.Client{
-			Client: cliutil.NewHttpClient(),
-			Host:   chatHost,
+			Client:    cliutil.NewHttpClient(),
+			Host:      chatHost,
+			UserAgent: &brand.UserAgent, // northsky
 		}
 	}
 
@@ -1114,7 +1116,15 @@ func (srv *Server) WebIpCC(c echo.Context) error {
 	ipccUrlBuilder.Path = "ipccdata.IpCcService/Lookup"
 	ipccUrl := ipccUrlBuilder.String()
 	postBodyReader := bytes.NewReader(request)
-	response, err := srv.ipccClient.Post(ipccUrl, "application/json", postBodyReader)
+	// northsky: build the request by hand so it can carry our User-Agent
+	ipccReq, err := http.NewRequest(http.MethodPost, ipccUrl, postBodyReader)
+	if err != nil {
+		log.Warnf("ipcc backend error %s", err)
+		return c.JSON(500, IPCCResponse{})
+	}
+	ipccReq.Header.Set("Content-Type", "application/json")
+	ipccReq.Header.Set("User-Agent", brand.UserAgent)
+	response, err := srv.ipccClient.Do(ipccReq)
 	if err != nil {
 		log.Warnf("ipcc backend error %s", err)
 		return c.JSON(500, IPCCResponse{})
@@ -1147,6 +1157,7 @@ func (srv *Server) serveSitemapRequest(c echo.Context, url, sitemapType string) 
 		slog.Error("failed to construct sitemap request", "err", err, "type", sitemapType)
 		return c.String(http.StatusInternalServerError, "Internal Server Error")
 	}
+	req.Header.Set("User-Agent", brand.UserAgent) // northsky
 
 	resp, err := srv.sitemapClient.Do(req)
 	if err != nil {

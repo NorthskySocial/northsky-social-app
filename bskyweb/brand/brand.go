@@ -22,6 +22,10 @@ const (
 	EmbedServiceURL = "https://embed.northsky.app"
 )
 
+// UserAgent is sent on outbound requests from bskyweb and embedr. It is a var
+// only because xrpc.Client takes a pointer.
+var UserAgent = "Northsky Social Embed Service"
+
 // StagingHost serves the staging deployment of the web app. It has no entry in
 // brand.json because it is deployment infrastructure, not brand identity.
 const StagingHost = "staging.northsky.app"

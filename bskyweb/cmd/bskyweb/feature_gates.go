@@ -9,6 +9,8 @@ import (
 	"strings"
 	"sync/atomic"
 	"time"
+
+	"github.com/bluesky-social/social-app/bskyweb/brand"
 )
 
 const featureGateRefreshInterval = time.Minute
@@ -50,6 +52,7 @@ func (cache *featureGateCache) refresh(ctx context.Context) error {
 		return err
 	}
 	req.Header.Set("Accept", "application/json")
+	req.Header.Set("User-Agent", brand.UserAgent) // northsky
 	res, err := cache.client.Do(req)
 	if err != nil {
 		return err
