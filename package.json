@@ -1,6 +1,6 @@
 {
   "name": "bsky.app",
-  "version": "1.141.3",
+  "version": "1.141.4",
   "private": true,
   "sideEffects": [
     "*.css",
