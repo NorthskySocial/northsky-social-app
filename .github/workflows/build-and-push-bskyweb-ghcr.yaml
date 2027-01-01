@@ -89,10 +89,13 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+          # northsky: pass the profile AppView cutover settings to the Expo build.
           build-args: |
             EXPO_PUBLIC_ENV=${{ vars.EXPO_PUBLIC_ENV }}
             EXPO_PUBLIC_RELEASE_VERSION=${{ steps.version.outputs.version }}
             EXPO_PUBLIC_BUNDLE_IDENTIFIER=${{ github.sha }}
+            EXPO_PUBLIC_CUTOVER_APPVIEW_DID=${{ vars.EXPO_PUBLIC_CUTOVER_APPVIEW_DID }}
+            EXPO_PUBLIC_CUTOVER_APPVIEW_URL=${{ vars.EXPO_PUBLIC_CUTOVER_APPVIEW_URL }}
             EXPO_PUBLIC_SENTRY_DSN=${{ secrets.SENTRY_DSN }}
             SENTRY_AUTH_TOKEN=${{ secrets.SENTRY_AUTH_TOKEN }}
             SENTRY_ORG=${{ vars.SENTRY_ORG }}

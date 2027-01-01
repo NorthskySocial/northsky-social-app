@@ -41,6 +41,11 @@ import {useAppviewClient, usePdsClient, useSession} from '#/state/session'
 import * as userActionHistory from '#/state/userActionHistory'
 import {useAnalytics} from '#/analytics'
 import {type Metrics, toClout} from '#/analytics/metrics'
+// northsky: profile AppView cutover
+import {
+  fetchProfileWithCutoverCounts,
+  type ProfileWithCutoverCounts,
+} from '#/brand/globalProfileCounts'
 import {app} from '#/lexicons'
 import type * as bsky from '#/types/bsky'
 import {
@@ -68,6 +73,23 @@ export const profilesQueryKey = (handles: string[]) => [
   handles,
 ]
 
+// northsky: share the profile read so query and prefetch use the same field sources
+async function getDetailedProfile(client: Client, actor: string) {
+  const microcosmProfile = await getSlingshotProfile(actor)
+  if (!microcosmProfile) {
+    throw new Error('Microcosm profile lookup failed')
+  }
+  try {
+    const profile = await fetchProfileWithCutoverCounts(
+      client,
+      actor as AtIdentifierString,
+    )
+    return {...profile, ...microcosmProfile}
+  } catch {
+    return microcosmProfile
+  }
+}
+
 export function useProfileQuery({
   did,
   staleTime,
@@ -78,7 +100,7 @@ export function useProfileQuery({
   const client = useAppviewClient()
   const {currentAccount} = useSession()
   const {getUnstableProfile} = useUnstableProfileViewCache()
-  return useQuery<app.bsky.actor.defs.ProfileViewDetailed>({
+  return useQuery<ProfileWithCutoverCounts>({
     // WARNING
     // this staleTime is load-bearing
     // if you remove it, the UI infinite-loops
@@ -94,24 +116,7 @@ export function useProfileQuery({
         : STALE.SECONDS.FIFTEEN),
     refetchOnWindowFocus: true,
     queryKey: RQKEY(did ?? ''),
-    queryFn: async () => {
-      // northsky: Microcosm is authoritative for profile fields
-      const microcosmProfile = await getSlingshotProfile(did ?? '')
-      // northsky: global counts are overlaid by the profile screens
-      const getAppviewProfile = () =>
-        client.call(app.bsky.actor.getProfile, {
-          actor: (did ?? '') as AtIdentifierString,
-        })
-
-      if (!microcosmProfile) {
-        throw new Error('Microcosm profile lookup failed')
-      }
-      try {
-        return {...(await getAppviewProfile()), ...microcosmProfile}
-      } catch {
-        return microcosmProfile
-      }
-    },
+    queryFn: () => getDetailedProfile(client, did ?? ''),
     placeholderData: () => {
       if (!did) return
       return getUnstableProfile(did) as app.bsky.actor.defs.ProfileViewDetailed
@@ -168,24 +173,7 @@ export function usePrefetchProfileQuery() {
       await queryClient.prefetchQuery({
         staleTime: STALE.SECONDS.THIRTY,
         queryKey: RQKEY(did),
-        queryFn: async () => {
-          // northsky: Microcosm is authoritative for profile fields
-          const microcosmProfile = await getSlingshotProfile(did)
-          // northsky: global counts are overlaid by the profile screens
-          const getAppviewProfile = () =>
-            client.call(app.bsky.actor.getProfile, {
-              actor: did as AtIdentifierString,
-            })
-
-          if (!microcosmProfile) {
-            throw new Error('Microcosm profile lookup failed')
-          }
-          try {
-            return {...(await getAppviewProfile()), ...microcosmProfile}
-          } catch {
-            return microcosmProfile
-          }
-        },
+        queryFn: () => getDetailedProfile(client, did),
       })
     },
     [queryClient, client],

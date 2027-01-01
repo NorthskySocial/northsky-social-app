@@ -9,6 +9,7 @@ import {
 import {createLexClient} from '#/lib/lexClient'
 // northsky: appview routing per account service
 import {type AppView} from '#/brand/appview'
+import {withAppviewCutover} from '#/brand/appviewCutover'
 import {account} from '#/storage'
 import {networkAwareFetch} from './network'
 
@@ -64,11 +65,14 @@ function withAppviewRequestHeaders(agent: Agent): Agent {
  * fetch, which is `networkAwareFetch` wrapped in the disposal kill switch.
  */
 export function buildAppviewClient(agent: Agent, appview: AppView): Client {
-  return createLexClient(withAppviewRequestHeaders(agent), {
-    // northsky: route to the resolved appview; the e2e override wins
-    service: BLUESKY_PROXY_HEADER.override ?? `${appview.did}#bsky_appview`,
-    includeDeviceSessionHeaders: false,
-  })
+  // northsky: methods listed as live in cutoverMethods.ts use the cutover appview
+  return withAppviewCutover(
+    createLexClient(withAppviewRequestHeaders(agent), {
+      // northsky: route to the resolved appview; the e2e override wins
+      service: BLUESKY_PROXY_HEADER.override ?? `${appview.did}#bsky_appview`,
+      includeDeviceSessionHeaders: false,
+    }),
+  )
 }
 
 /**
@@ -189,11 +193,14 @@ let publicLexClient: Client | undefined
  * building the bundle.
  */
 export function getPublicAppviewClient(): Client {
-  return (publicLexClient ??= createLexClient(
-    {
-      service: PUBLIC_BSKY_SERVICE,
-      fetch: networkAwareFetch,
-    },
-    {includeDeviceSessionHeaders: true},
+  // northsky: methods listed as live in cutoverMethods.ts use the cutover appview
+  return (publicLexClient ??= withAppviewCutover(
+    createLexClient(
+      {
+        service: PUBLIC_BSKY_SERVICE,
+        fetch: networkAwareFetch,
+      },
+      {includeDeviceSessionHeaders: true},
+    ),
   ))
 }

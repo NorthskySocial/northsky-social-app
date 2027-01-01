@@ -51,6 +51,26 @@ describe('mergeGlobalProfileCounts', () => {
     })
   })
 
+  it('prefers each supplied cutover count while keeping Bluesky known followers', () => {
+    expect(
+      mergeGlobalProfileCounts(
+        {
+          ...BLACKSKY_PROFILE,
+          cutoverCounts: {followersCount: 0, postsCount: 31},
+        },
+        BLUESKY_PROFILE,
+      ),
+    ).toMatchObject({
+      followersCount: 0,
+      followsCount: BLUESKY_PROFILE.followsCount,
+      postsCount: 31,
+      viewer: {
+        muted: true,
+        knownFollowers: BLUESKY_PROFILE.viewer?.knownFollowers,
+      },
+    })
+  })
+
   it('keeps the routed counts when Bluesky has none', () => {
     expect(
       mergeGlobalProfileCounts(BLACKSKY_PROFILE, {

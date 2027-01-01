@@ -10,7 +10,11 @@ import {buildAppviewClient} from '../clients'
  * the unit under test, not the client the factory returns.
  */
 jest.mock('#/lib/lexClient', () => ({
-  createLexClient: jest.fn((_agent: unknown, opts?: unknown) => ({opts})),
+  createLexClient: jest.fn((_agent: unknown, opts?: unknown) => ({
+    opts,
+    xrpc: jest.fn(),
+    xrpcSafe: jest.fn(),
+  })),
 }))
 
 const agent = {did: undefined, fetchHandler: jest.fn()} as unknown as Agent
