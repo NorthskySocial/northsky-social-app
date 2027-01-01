@@ -21,4 +21,7 @@ export type CutoverStage = 'trial' | 'live'
  */
 export const CUTOVER_METHODS: Partial<Record<string, CutoverStage>> = {
   [app.bsky.actor.getProfile.$nsid]: 'live',
+  [app.bsky.graph.getMutes.$nsid]: 'live',
+  [app.bsky.graph.muteActor.$nsid]: 'live',
+  [app.bsky.graph.unmuteActor.$nsid]: 'live',
 }

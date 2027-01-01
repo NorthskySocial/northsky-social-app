@@ -114,6 +114,27 @@ it('lets the caller continue if the cutover request stalls', async () => {
   }
 })
 
+it('reads the trial where Promise.withResolvers is unavailable', async () => {
+  const {client, read} = setup(true, true)
+  const withResolvers = Promise.withResolvers
+  Object.defineProperty(Promise, 'withResolvers', {
+    value: undefined,
+    configurable: true,
+    writable: true,
+  })
+  try {
+    await expect(read(client, method, options)).resolves.toEqual({
+      body: profile,
+    })
+  } finally {
+    Object.defineProperty(Promise, 'withResolvers', {
+      value: withResolvers,
+      configurable: true,
+      writable: true,
+    })
+  }
+})
+
 it('ignores a guest connection failure after the cutover deadline', async () => {
   const {client, call, publicXrpc, fetchProfile} = setup(true, false)
   let rejectRequest: (error: Error) => void = () => undefined

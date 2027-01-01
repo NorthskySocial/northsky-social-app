@@ -9,9 +9,14 @@ import type * as Constants from '#/lib/constants'
 import type * as LexClientModule from '#/lib/lexClient'
 import type * as Lexicons from '#/lexicons'
 import type * as AppViewCutover from '../appviewCutover'
+import type * as CutoverMethods from '../cutoverMethods'
 import type * as GlobalProfileCounts from '../globalProfileCounts'
 
 const mockMethods: Record<string, string> = {}
+// The real table, so tests that do not set a method see what ships.
+const REAL_METHODS = (
+  jest.requireActual('../cutoverMethods') as typeof CutoverMethods
+).CUTOVER_METHODS
 jest.mock('../cutoverMethods', () => ({CUTOVER_METHODS: mockMethods}))
 // The app-wide manual mock of `multiformats/cid` has no `CID.asCID`, which
 // lex needs to encode procedure input.
@@ -42,7 +47,9 @@ function load({configured = true} = {}) {
         ? {error: 'UpstreamFailure', message: 'down'}
         : url.includes('/app.bsky.graph.getMutes')
           ? {mutes: []}
-          : {did: ACTOR, handle: 'alice.test', followersCount: 9}
+          : url.includes('/app.bsky.graph.getFollows')
+            ? {subject: {did: ACTOR, handle: 'alice.test'}, follows: []}
+            : {did: ACTOR, handle: 'alice.test', followersCount: 9}
     return Promise.resolve(
       new Response(JSON.stringify(body), {
         status,
@@ -102,6 +109,7 @@ function load({configured = true} = {}) {
 
 beforeEach(() => {
   for (const nsid of Object.keys(mockMethods)) delete mockMethods[nsid]
+  Object.assign(mockMethods, REAL_METHODS)
 })
 afterEach(() => jest.restoreAllMocks())
 
@@ -135,11 +143,22 @@ it('moves live procedures, through the PDS for signed-in users', async () => {
 it('leaves unlisted methods on the routed appview', async () => {
   mockMethods[GET_PROFILE] = 'live'
   const {app, sent, signedIn} = load()
-  await signedIn.call(app.bsky.graph.getMutes, {})
+  await signedIn.call(app.bsky.graph.getFollows, {actor: ACTOR})
   await signedIn.call(app.bsky.actor.getProfile, {actor: ACTOR})
   expect(sent.map(r => r.proxy)).toEqual([ROUTED_SERVICE, CUTOVER_SERVICE])
 })
 
+it('moves mute reads and writes to the cutover appview together', async () => {
+  const {app, sent, signedIn} = load()
+  await signedIn.call(app.bsky.graph.muteActor, {actor: ACTOR})
+  await signedIn.call(app.bsky.graph.unmuteActor, {actor: ACTOR})
+  await signedIn.call(app.bsky.graph.getMutes, {})
+  expect(sent.map(r => r.proxy)).toEqual([
+    CUTOVER_SERVICE,
+    CUTOVER_SERVICE,
+    CUTOVER_SERVICE,
+  ])
+})
 it('sends live guest calls to the cutover URL with labelers', async () => {
   mockMethods[GET_PROFILE] = 'live'
   const {app, sent, guest} = load()

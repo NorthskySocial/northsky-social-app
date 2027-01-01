@@ -4,7 +4,9 @@ import {useQuery} from '@tanstack/react-query'
 import {STALE} from '#/state/queries'
 import {createQueryKey} from '#/state/queries/util'
 import {useAppview, useAppviewClient} from '#/state/session'
+import {app} from '#/lexicons'
 import {FALLBACK_APPVIEW} from './appview'
+import {isCutoverLive} from './appviewCutover'
 import {
   fetchBlueskyProfile,
   mergeGlobalProfileCounts,
@@ -28,9 +30,13 @@ export function useProfileWithGlobalCounts<
   const appview = useAppview()
   const client = useAppviewClient()
   const did = profile?.did
+  // Bluesky accounts need no second request unless a live cutover can omit counts.
+  const fillFromBluesky =
+    appview.did !== FALLBACK_APPVIEW.did ||
+    isCutoverLive(app.bsky.actor.getProfile)
 
   const {data: blueskyProfile} = useQuery({
-    enabled: !!did && appview.did !== FALLBACK_APPVIEW.did,
+    enabled: !!did && fillFromBluesky,
     staleTime: STALE.MINUTES.FIVE,
     queryKey: createQueryKey('global-profile-counts', {did}),
     queryFn: () => fetchBlueskyProfile(client, did!),

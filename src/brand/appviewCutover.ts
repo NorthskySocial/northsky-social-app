@@ -111,11 +111,15 @@ export async function readAppviewCutover<const M extends Query>(
     : publicCutoverClient?.xrpc(method, options)
   if (!request) return
 
-  const {promise: deadline, reject} = Promise.withResolvers<never>()
-  const timer = setTimeout(
-    () => reject(new Error('Cutover deadline exceeded')),
-    CUTOVER_DEADLINE_MS,
-  )
+  // The executor runs synchronously, so `cancelDeadline` is set before `finally` calls it.
+  let cancelDeadline = () => {}
+  const deadline = new Promise<never>((_, reject) => {
+    const timer = setTimeout(
+      () => reject(new Error('Cutover deadline exceeded')),
+      CUTOVER_DEADLINE_MS,
+    )
+    cancelDeadline = () => clearTimeout(timer)
+  })
 
   try {
     /*
@@ -130,6 +134,6 @@ export async function readAppviewCutover<const M extends Query>(
       safeMessage: error,
     })
   } finally {
-    clearTimeout(timer)
+    cancelDeadline()
   }
 }
